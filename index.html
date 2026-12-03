@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Лев · 16 LVL · Приглашение</title>
+<meta name="description" content="Приглашение на день рождения Льва, 13 декабря 2026">
+<meta name="theme-color" content="#14200f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Tiny5&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="floor" id="floor" aria-hidden="true"></div>
+<canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+
+<main class="wrap">
+  <!-- HERO -->
+  <section class="hero">
+    <p class="tag" id="heroTag">= НОВЫЙ КВЕСТ ДОСТУПЕН =</p>
+    <div class="bday-banner" id="bdayBanner" hidden>
+      <p class="levelup">LEVEL UP!</p>
+      <p class="bday-text">С днём рождения, Лев!</p>
+    </div>
+    <button class="frog-btn" id="frog" aria-label="Погладить лягушку">
+      <span class="bubble" id="bubble">КВА!</span>
+      <svg id="frogSvg" viewBox="0 0 16 13" shape-rendering="crispEdges" role="img" aria-label="Пиксельная лягушка"></svg>
+    </button>
+    <h1 class="title">ЛЕВ</h1>
+    <div class="lvl">
+      <span class="lvl-num">LVL 16</span>
+      <div class="xp" role="progressbar" aria-label="Опыт до 16 уровня" aria-valuemin="0" aria-valuemax="100" id="xpBar">
+        <div class="xp-fill" id="xpFill"></div>
+      </div>
+      <span class="xp-text" id="xpText">XP</span>
+    </div>
+    <p class="lead">Приглашаю тебя на день рождения.<br>Нас ждёт <b>секретный уровень</b>: что это, узнаешь в день квеста.</p>
+    <div class="row hero-btns">
+      <a class="btn" href="#quest">▶ START</a>
+      <button class="btn ghost" id="musicBtn" type="button" hidden>♪ МЕЛОДИЯ</button>
+    </div>
+  </section>
+
+  <!-- QUEST INFO -->
+  <section class="panel" id="quest">
+    <h2 class="h2">ЗАДАНИЕ</h2>
+    <ul class="stats">
+      <li><span class="k">Дата</span><span class="v">13.12.2026, воскресенье</span></li>
+      <li><span class="k">Сбор</span><span class="v">в 9:45</span></li>
+      <li><span class="k">Где</span><span class="v">метро «Отрадное»</span></li>
+      <li><span class="k">Дальше</span><span class="v">едем вместе в секретную точку</span></li>
+      <li><span class="k">Миссия</span><span class="v">пройти секретный уровень и съесть торт</span></li>
+    </ul>
+  </section>
+
+  <!-- COUNTDOWN -->
+  <section class="panel">
+    <h2 class="h2">ДО СТАРТА</h2>
+    <div class="timer" id="timer">
+      <div class="cell"><span id="d">00</span><small>дней</small></div>
+      <div class="cell"><span id="h">00</span><small>часов</small></div>
+      <div class="cell"><span id="m">00</span><small>минут</small></div>
+      <div class="cell"><span id="s">00</span><small>секунд</small></div>
+    </div>
+    <p class="note" id="timerNote">Не опаздывай: в 9:45 отряд выходит.</p>
+  </section>
+
+  <!-- RSVP -->
+  <section class="panel" id="rsvp">
+    <h2 class="h2">ТЫ С НАМИ?</h2>
+    <form class="rsvp-form" id="rsvpForm" novalidate>
+      <label class="field-label" for="guestName">Твоё имя</label>
+      <input class="field" id="guestName" name="name" type="text" maxlength="30" autocomplete="given-name" placeholder="Например, Маша" required>
+      <div class="row rsvp-btns">
+        <button class="btn" type="submit" data-going="1">ПРИДУ</button>
+        <button class="btn ghost" type="submit" data-going="0">НЕ ПРИДУ</button>
+      </div>
+      <p class="rsvp-status" id="rsvpStatus" role="status" aria-live="polite"></p>
+    </form>
+    <div class="guests">
+      <div class="guest-col">
+        <h3 class="guest-h">ИДУТ <span id="goingCount">0</span></h3>
+        <ul class="guest-list" id="goingList"><li class="empty">Пока никого. Будь первым!</li></ul>
+      </div>
+      <div class="guest-col">
+        <h3 class="guest-h no">НЕ СМОГУТ <span id="notCount">0</span></h3>
+        <ul class="guest-list" id="notList"><li class="empty">Таких нет</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- INVENTORY -->
+  <section class="panel">
+    <h2 class="h2">ИНВЕНТАРЬ</h2>
+    <p class="note">Что положить в рюкзак:</p>
+    <div class="inv">
+      <div class="slot must">
+        <svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="2" y="2" width="4" height="6" fill="#3b82c4"/><rect x="2" y="7" width="9" height="3" fill="#3b82c4"/>
+          <rect x="2" y="10" width="9" height="1" fill="#f2f2f2"/><rect x="3" y="3" width="2" height="1" fill="#f2f2f2"/>
+          <rect x="3" y="5" width="2" height="1" fill="#f2f2f2"/><rect x="7" y="8" width="3" height="1" fill="#6fb2ee"/>
+        </svg>
+        <span>Сменная обувь</span><em>обязательно</em>
+      </div>
+      <div class="slot">
+        <svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="4" y="1" width="4" height="2" fill="#5fa53a"/><rect x="3" y="3" width="6" height="8" fill="#9bd1ff"/>
+          <rect x="4" y="5" width="4" height="5" fill="#d5ecff"/>
+        </svg>
+        <span>Вода</span>
+      </div>
+      <div class="slot">
+        <svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="2" y="2" width="8" height="8" fill="#f2c94c"/><rect x="4" y="4" width="1" height="2" fill="#2b2b2b"/>
+          <rect x="7" y="4" width="1" height="2" fill="#2b2b2b"/><rect x="3" y="7" width="1" height="1" fill="#2b2b2b"/>
+          <rect x="4" y="8" width="4" height="1" fill="#2b2b2b"/><rect x="8" y="7" width="1" height="1" fill="#2b2b2b"/>
+        </svg>
+        <span>Хорошее настроение</span>
+      </div>
+      <div class="slot empty" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- MAP (meeting point) -->
+  <section class="panel">
+    <h2 class="h2">ТОЧКА СБОРА</h2>
+    <p class="note">Метро «Отрадное», Серпуховско-Тимирязевская линия. Встречаемся в 9:45.</p>
+
+    <button class="pixel-map" type="button"
+            data-map-url="https://yandex.ru/maps/?pt=37.6047%2C55.8636&z=16&l=map"
+            aria-label="Открыть точку сбора на карте">
+      <svg class="pixel-map__svg" viewBox="0 0 48 36" shape-rendering="crispEdges" role="img" aria-hidden="true">
+        <rect width="48" height="36" fill="#1c2c15"/>
+        <!-- parks -->
+        <rect x="0" y="0" width="12" height="10" fill="#2d4a1f"/>
+        <rect x="0" y="26" width="10" height="10" fill="#2d4a1f"/>
+        <rect x="36" y="0" width="12" height="9" fill="#2d4a1f"/>
+        <rect x="37" y="27" width="11" height="9" fill="#2d4a1f"/>
+        <!-- river -->
+        <rect x="0" y="11" width="14" height="2" fill="#1c3a52"/>
+        <rect x="12" y="9" width="2" height="4" fill="#1c3a52"/>
+        <!-- roads -->
+        <rect x="0" y="20" width="48" height="3" fill="#0b1207"/>
+        <rect x="22" y="0" width="3" height="36" fill="#0b1207"/>
+        <rect x="8" y="0" width="1" height="20" fill="#0b1207"/>
+        <rect x="8" y="23" width="1" height="13" fill="#0b1207"/>
+        <rect x="32" y="0" width="1" height="20" fill="#0b1207"/>
+        <rect x="32" y="23" width="1" height="13" fill="#0b1207"/>
+        <rect x="0" y="31" width="22" height="1" fill="#0b1207"/>
+        <rect x="25" y="31" width="23" height="1" fill="#0b1207"/>
+        <!-- road dashes -->
+        <rect x="0" y="21" width="3" height="1" fill="#5a4321"/>
+        <rect x="6" y="21" width="3" height="1" fill="#5a4321"/>
+        <rect x="12" y="21" width="3" height="1" fill="#5a4321"/>
+        <rect x="27" y="21" width="3" height="1" fill="#5a4321"/>
+        <rect x="33" y="21" width="3" height="1" fill="#5a4321"/>
+        <rect x="39" y="21" width="3" height="1" fill="#5a4321"/>
+        <rect x="23" y="2" width="1" height="2" fill="#5a4321"/>
+        <rect x="23" y="6" width="1" height="2" fill="#5a4321"/>
+        <rect x="23" y="10" width="1" height="2" fill="#5a4321"/>
+        <rect x="23" y="14" width="1" height="2" fill="#5a4321"/>
+        <rect x="23" y="26" width="1" height="2" fill="#5a4321"/>
+        <rect x="23" y="30" width="1" height="2" fill="#5a4321"/>
+        <rect x="23" y="34" width="1" height="2" fill="#5a4321"/>
+        <!-- buildings -->
+        <rect x="11" y="2" width="8" height="6" fill="#4a3b1a"/>
+        <rect x="12" y="3" width="2" height="2" fill="#5a4321"/>
+        <rect x="16" y="3" width="2" height="2" fill="#5a4321"/>
+        <rect x="11" y="13" width="8" height="5" fill="#4a3b1a"/>
+        <rect x="12" y="14" width="2" height="2" fill="#5a4321"/>
+        <rect x="16" y="14" width="2" height="2" fill="#5a4321"/>
+        <rect x="26" y="2" width="5" height="6" fill="#4a3b1a"/>
+        <rect x="27" y="3" width="1" height="2" fill="#5a4321"/>
+        <rect x="29" y="3" width="1" height="2" fill="#5a4321"/>
+        <rect x="26" y="13" width="5" height="5" fill="#4a3b1a"/>
+        <rect x="27" y="14" width="1" height="2" fill="#5a4321"/>
+        <rect x="34" y="2" width="6" height="6" fill="#4a3b1a"/>
+        <rect x="35" y="3" width="2" height="2" fill="#5a4321"/>
+        <rect x="34" y="13" width="6" height="5" fill="#4a3b1a"/>
+        <rect x="35" y="14" width="2" height="2" fill="#5a4321"/>
+        <rect x="2" y="23" width="5" height="5" fill="#4a3b1a"/>
+        <rect x="3" y="24" width="1" height="2" fill="#5a4321"/>
+        <rect x="10" y="23" width="10" height="5" fill="#4a3b1a"/>
+        <rect x="11" y="24" width="2" height="2" fill="#5a4321"/>
+        <rect x="15" y="24" width="2" height="2" fill="#5a4321"/>
+        <rect x="2" y="33" width="5" height="2" fill="#4a3b1a"/>
+        <rect x="10" y="33" width="10" height="2" fill="#4a3b1a"/>
+        <rect x="26" y="23" width="5" height="5" fill="#4a3b1a"/>
+        <rect x="27" y="24" width="1" height="2" fill="#5a4321"/>
+        <rect x="34" y="23" width="6" height="5" fill="#4a3b1a"/>
+        <rect x="35" y="24" width="2" height="2" fill="#5a4321"/>
+        <rect x="26" y="33" width="5" height="2" fill="#4a3b1a"/>
+        <rect x="34" y="33" width="6" height="2" fill="#4a3b1a"/>
+        <!-- metro M marker -->
+        <rect x="18" y="22" width="11" height="11" fill="#0b1207"/>
+        <rect x="19" y="23" width="9" height="9" fill="#e05a6d"/>
+        <rect x="21" y="24" width="1" height="5" fill="#efe4bf"/>
+        <rect x="23" y="24" width="1" height="5" fill="#efe4bf"/>
+        <rect x="25" y="24" width="1" height="5" fill="#efe4bf"/>
+        <rect x="21" y="26" width="5" height="1" fill="#efe4bf"/>
+        <!-- frog meeting marker (pulsing) -->
+        <g class="pin-pulse">
+          <rect x="30" y="16" width="3" height="3" fill="#0b1207"/>
+          <rect x="31" y="17" width="1" height="1" fill="#efe4bf"/>
+          <rect x="30" y="18" width="3" height="2" fill="#a6e22e"/>
+          <rect x="31" y="18" width="1" height="1" fill="#0b1207"/>
+        </g>
+      </svg>
+      <span class="pixel-map__label">М. ОТРАДНОЕ</span>
+      <span class="pixel-map__hint">▶ КАРТА</span>
+    </button>
+
+    <div class="row">
+      <button class="btn" type="button"
+              data-map-url="https://yandex.ru/maps/?rtext=~55.8636%2C37.6047&rtt=mt">▶ МАРШРУТ</button>
+      <button class="btn ghost" type="button"
+              data-map-url="https://yandex.ru/maps/?pt=37.6047%2C55.8636&z=16&l=map">НА КАРТЕ</button>
+    </div>
+  </section>
+
+  <!-- SECRET -->
+  <section class="panel secret" id="secret">
+    <h2 class="h2">СЕКРЕТНАЯ ТОЧКА</h2>
+    <div class="locked" id="locked">
+      <svg class="chest" viewBox="0 0 16 14" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="1" y="2" width="14" height="11" fill="#1b1208"/>
+        <rect x="2" y="3" width="12" height="4" fill="#9a6a2f"/><rect x="2" y="8" width="12" height="4" fill="#80551f"/>
+        <rect x="2" y="7" width="12" height="1" fill="#1b1208"/>
+        <rect x="7" y="6" width="2" height="3" fill="#d9d9d9"/><rect x="7" y="8" width="2" height="1" fill="#5a5a5a"/>
+        <rect x="2" y="3" width="12" height="1" fill="#b98546"/>
+      </svg>
+      <p class="lock-text">Сундук закрыт. Он откроется <b>13.12 в 10:00</b> и покажет, куда мы едем после сбора.</p>
+      <p class="lock-timer" id="lockTimer">--:--:--</p>
+    </div>
+    <div class="unlocked" id="unlocked" hidden>
+      <p class="tag">= СУНДУК ОТКРЫТ =</p>
+      <ul class="stats">
+        <li><span class="k">Куда</span><span class="v" id="sName"></span></li>
+        <li><span class="k">Метро</span><span class="v" id="sMetro"></span></li>
+        <li><span class="k">Адрес</span><span class="v" id="sAddr"></span></li>
+      </ul>
+
+      <button class="pixel-map" id="sMap" type="button" data-map-url=""
+              aria-label="Открыть секретную точку на карте">
+        <svg class="pixel-map__svg" viewBox="0 0 48 36" shape-rendering="crispEdges" role="img" aria-hidden="true">
+          <rect width="48" height="36" fill="#1c2c15"/>
+          <rect x="0" y="0" width="14" height="10" fill="#1a2a14"/>
+          <rect x="34" y="0" width="14" height="10" fill="#1a2a14"/>
+          <rect x="0" y="26" width="14" height="10" fill="#1a2a14"/>
+          <rect x="34" y="26" width="14" height="10" fill="#1a2a14"/>
+          <!-- crossroads -->
+          <rect x="0" y="9" width="48" height="2" fill="#0b1207"/>
+          <rect x="0" y="26" width="48" height="2" fill="#0b1207"/>
+          <rect x="14" y="0" width="2" height="36" fill="#0b1207"/>
+          <rect x="30" y="0" width="2" height="36" fill="#0b1207"/>
+          <!-- winding path -->
+          <rect x="0" y="16" width="7" height="1" fill="#3a2a10"/>
+          <rect x="7" y="16" width="1" height="2" fill="#3a2a10"/>
+          <rect x="7" y="18" width="7" height="1" fill="#3a2a10"/>
+          <rect x="14" y="18" width="1" height="2" fill="#3a2a10"/>
+          <rect x="14" y="20" width="8" height="1" fill="#3a2a10"/>
+          <rect x="22" y="20" width="1" height="2" fill="#3a2a10"/>
+          <rect x="22" y="22" width="8" height="1" fill="#3a2a10"/>
+          <rect x="30" y="22" width="1" height="2" fill="#3a2a10"/>
+          <rect x="30" y="24" width="5" height="1" fill="#3a2a10"/>
+          <!-- buildings -->
+          <rect x="2" y="2" width="10" height="5" fill="#3a2a10"/>
+          <rect x="18" y="2" width="10" height="5" fill="#3a2a10"/>
+          <rect x="34" y="2" width="10" height="5" fill="#3a2a10"/>
+          <rect x="2" y="29" width="10" height="5" fill="#3a2a10"/>
+          <rect x="18" y="29" width="10" height="5" fill="#3a2a10"/>
+          <!-- treasure chest -->
+          <g class="pin-pulse">
+            <rect x="37" y="21" width="9" height="7" fill="#0b1207"/>
+            <rect x="38" y="22" width="7" height="3" fill="#9a6a2f"/>
+            <rect x="38" y="25" width="7" height="2" fill="#80551f"/>
+            <rect x="38" y="22" width="7" height="1" fill="#b98546"/>
+            <rect x="41" y="23" width="1" height="2" fill="#d9d9d9"/>
+            <rect x="41" y="24" width="1" height="1" fill="#5a5a5a"/>
+          </g>
+          <!-- sparkles -->
+          <rect x="35" y="18" width="1" height="1" fill="#ffd23e"/>
+          <rect x="46" y="19" width="1" height="1" fill="#ffd23e"/>
+          <rect x="45" y="30" width="1" height="1" fill="#a6e22e"/>
+          <rect x="34" y="33" width="1" height="1" fill="#a6e22e"/>
+          <rect x="40" y="15" width="1" height="1" fill="#ffd23e"/>
+        </svg>
+        <span class="pixel-map__label">КЛАД</span>
+        <span class="pixel-map__hint">▶ КАРТА</span>
+      </button>
+
+      <div class="row">
+        <a class="btn" id="sLink" href="#" data-map-url="" target="_blank" rel="noopener">▶ ОТКРЫТЬ В КАРТАХ</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p>Нажми на лягушку · она тоже ждёт праздника</p>
+  </footer>
+</main>
+
+<script>
+// Замени на свой API-домен при деплое в Telegram, напр.:
+// window.__API_BASE__ = 'https://api.tvoy-domen.ru';
+// Плейсхолдер ниже — для локальной разработки.
+window.__API_BASE__ = 'port/8000';
+</script>
+<script src="app.js"></script>
+<script async src="https://telegram.org/js/telegram-web-app.js" onload="window.initTelegram && window.initTelegram()"></script>
+</body>
+</html>
