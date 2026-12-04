@@ -762,7 +762,7 @@
   if ($('bossSvg')) $('bossSvg').innerHTML = art(BOSS_ART, PAL, 0, 0);
 
   const BOSS_START = 48;
-  const BOSS_HIT = 2,7;      // сколько ярости снимает клик
+  const BOSS_HIT = 4.1;       // сколько ярости снимает клик
   const BOSS_RISE = 3.0;     // сколько ярости капает за тик
   const BOSS_TICK = 250;     // мс
   let bossAnger = BOSS_START, bossOn = false, bossTaps = 0, bossTimer = null, bossStartAt = 0;
@@ -843,7 +843,7 @@
   if (calmBtn) calmBtn.addEventListener('click', () => {
     if (!bossOn) return;
     bossTaps++;
-    if (bossTaps % 5 === 0) {
+    if (bossTaps % 11 === 0) {
       bossAnger = Math.min(100, bossAnger + 4);
       sfx('dodge');
       toast('БОСС УВЕРНУЛСЯ!');
