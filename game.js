@@ -21,8 +21,10 @@
     shop: store.get('lev_shop', []),
     hat: store.get('lev_hat', ''),
     pet: store.get('lev_pet', 0),
+    bossWon: store.get('lev_bosswon', false) === true,
     name: store.get('lev_name', 'Гость')
   };
+  if (state.unlocked.has('boss')) state.bossWon = true;
   function save() {
     store.set('lev_clicks', state.clicks);
     store.set('lev_flies', state.flies);
@@ -30,6 +32,7 @@
     store.set('lev_shop', state.shop);
     store.set('lev_hat', state.hat);
     store.set('lev_pet', state.pet);
+    store.set('lev_bosswon', state.bossWon);
     store.set('lev_name', state.name);
   }
 
@@ -49,6 +52,7 @@
     if (!url) return;
     e.preventDefault();
     openExternal(url);
+    unlock('map');
   });
 
   /* ---------- звук ---------- */
@@ -233,10 +237,35 @@
         c: ['#a6e22e', '#ff5ea8', '#5cc8ff', '#ffd23e'][Math.floor(Math.random() * 4)], life: 200 });
     }
   }
+  const FW_COLORS = ['#a6e22e', '#ff5ea8', '#5cc8ff', '#ffd23e', '#ff8a3d', '#c9a0ff'];
+  function firework(x, y) {
+    if (reduced) return;
+    const cx = x != null ? x : innerWidth * (.15 + Math.random() * .7);
+    const cy = y != null ? y : innerHeight * (.12 + Math.random() * .38);
+    const col = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
+    const n = 24 + Math.floor(Math.random() * 14);
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 / n) * i + Math.random() * 0.4;
+      const sp = 1.8 + Math.random() * 2.8;
+      parts.push({ kind: 'spark', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        s: 3, c: col, life: 50 + Math.floor(Math.random() * 35), max: 85 });
+    }
+    for (let i = 0; i < 6; i++) {
+      parts.push({ kind: 'spark', x: cx, y: cy, vx: (Math.random() - .5) * 1.2, vy: (Math.random() - .5) * 1.2,
+        s: 4, c: '#f6f1d5', life: 26, max: 26 });
+    }
+  }
   function loop() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     parts.forEach((p) => {
+      if (p.kind === 'spark') { p.vy += 0.055; p.vx *= 0.985; p.vy *= 0.985; }
       p.x += p.vx; p.y += p.vy; p.life--;
+      if (p.kind === 'spark') {
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life / (p.max * 0.55)));
+        ctx.fillStyle = p.c;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+        ctx.globalAlpha = 1;
+      }
       if (p.kind === 'heart') drawHeart(p.x, p.y, p.s, p.c);
       if (p.kind === 'rain') { ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s * 4); }
       if (p.kind === 'taco') { ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s * 2, p.s); }
@@ -245,6 +274,26 @@
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
+
+  /* ---------- режим 13.12 ---------- */
+  const PARTY_START = new Date('2026-12-13T00:00:00+03:00');
+  const PARTY_END = new Date('2026-12-14T00:00:00+03:00');
+  const partyForced = /[?&#]party/.test(location.href);
+  const partyMode = partyForced || (Date.now() >= PARTY_START.getTime() && Date.now() < PARTY_END.getTime());
+  function startParty() {
+    document.body.classList.add('party');
+    const flag = $('partyFlag');
+    if (flag) flag.hidden = false;
+    if (reduced) return;
+    setTimeout(() => { firework(); confetti(30); }, 500);
+    setInterval(() => {
+      if (document.hidden) return;
+      firework();
+      if (Math.random() < .45) firework();
+      if (Math.random() < .3) confetti(14);
+      if (Math.random() < .18) hearts(8);
+    }, 1150);
+  }
 
   /* ---------- уведомления ---------- */
   function toast(text) {
@@ -274,16 +323,17 @@
   const ACH = [
     { id: 'first', icon: '🐸', title: 'ПЕРВЫЙ КВАК', desc: 'Нажать на лягушку' },
     { id: 'ten', icon: '✋', title: 'ДРУГ ЖАБЫ', desc: '10 нажатий' },
-    { id: 'minecraft', icon: '⛏', title: 'БЛОКЧЕЙН', desc: '18 нажатий' },
-    { id: 'clicker', icon: '🪰', title: 'ФЕРМА МУХ', desc: 'Открыть скины' },
-    { id: 'hundred', icon: '💯', title: 'СТО КВАКОВ', desc: '100 нажатий' },
+    { id: 'minecraft', icon: '⛏', title: 'БЛОКЧЕЙН', desc: '18 нажатий · меняет фон' },
+    { id: 'turbo', icon: '⚡', title: 'ТУРБО-КВАК', desc: '6 быстрых кликов подряд' },
     { id: 'boss', icon: '👑', title: 'УСПОКОИТЕЛЬ', desc: 'Победить босса' },
-    { id: 'blackhole', icon: '🌌', title: 'ГОРИЗОНТ', desc: 'Открыть чёрную дыру' },
-    { id: 'storm', icon: '⛈', title: 'ГРОЗОВОЙ', desc: 'Konami-код' },
-    { id: 'waffle', icon: '🧇', title: 'ВАФЕЛЬНЫЙ', desc: 'Секретное слово' },
+    { id: 'map', icon: '🗺', title: 'К НАМ ЕДУТ', desc: 'Открыть карту точки сбора' },
+    { id: 'chest', icon: '🧰', title: 'ТАЙНА', desc: 'Потрогать сундук' },
     { id: 'rsvp', icon: '💌', title: 'ОТВЕТИЛ', desc: 'Ответить на приглашение' },
-    { id: 'turbo', icon: '⚡', title: 'ТУРБО-КВАК', desc: '6 быстрых кликов' },
-    { id: 'pet', icon: '🥚', title: 'ПИТОМЕЦ', desc: 'Эволюция питомца' }
+    { id: 'clicker', icon: '🧢', title: 'ГАРДЕРОБ', desc: 'Открыть скины' },
+    { id: 'shop', icon: '👑', title: 'МОДНИК', desc: 'Надеть любую шапку' },
+    { id: 'pet', icon: '🥚', title: 'ПИТОМЕЦ', desc: 'Эволюция питомца' },
+    { id: 'storm', icon: '⛈', title: 'ГРОЗОВОЙ', desc: 'Konami-код' },
+    { id: 'waffle', icon: '🧇', title: 'ВАФЕЛЬНЫЙ', desc: 'Секретное слово' }
   ];
   let feedItems = [];
   function renderAch() {
@@ -293,6 +343,8 @@
       '<div class="ach-icon">' + a.icon + '</div>' +
       '<div class="ach-title">' + a.title + '</div>' +
       '<div class="ach-desc">' + (state.unlocked.has(a.id) ? 'ПОЛУЧЕНО' : a.desc) + '</div></div>').join('');
+    const cnt = $('achCount');
+    if (cnt) cnt.textContent = state.unlocked.size + '/' + ACH.length;
   }
   function renderFeed() {
     const feed = $('achFeed');
@@ -452,8 +504,17 @@
   let phraseIdx = 0;
 
   function updateHeat() {
-    if ($('heatFill')) $('heatFill').style.width = (heat / 10 * 100) + '%';
-    if ($('heatLabel')) $('heatLabel').textContent = bossLock ? 'БОСС ЗДЕСЬ · УСПОКОЙ ЕГО' : 'ЖМИ НА ЛЯГУШКУ · ' + heat + '/10 ДО БОССА';
+    const fill = $('heatFill'), label = $('heatLabel'), summon = $('bossSummon');
+    if (state.bossWon) {
+      const L = levelInfo();
+      if (fill) { fill.classList.add('lvl'); fill.style.width = L.pct.toFixed(1) + '%'; }
+      if (label) label.textContent = 'УРОВЕНЬ ' + L.age + ' · ' + Math.floor(L.pct) + '% ДО ' + L.next;
+      if (summon) summon.hidden = false;
+      return;
+    }
+    if (summon) summon.hidden = true;
+    if (fill) { fill.classList.remove('lvl'); fill.style.width = (heat / 10 * 100) + '%'; }
+    if (label) label.textContent = bossLock ? 'БОСС ЗДЕСЬ · УСПОКОЙ ЕГО' : 'ЖМИ НА ЛЯГУШКУ · ' + heat + '/10 ДО БОССА';
   }
 
   function petBonusClicks() { return state.pet > 0 ? state.pet : 0; }
@@ -479,15 +540,8 @@
     if (state.clicks === 1) unlock('first');
     if (state.clicks === 10) unlock('ten');
     if (state.clicks === 18) { document.body.classList.add('minecraft'); unlock('minecraft'); toast('ФОН ИЗМЕНЁН: MINECRAFT'); sfx('magic'); }
-    if (state.clicks >= 100 && !state.unlocked.has('hundred')) unlock('hundred');
-    if (state.clicks >= 100 && !state.unlocked.has('blackhole')) {
 
-      document.body.classList.add('blackhole');
-      setTimeout(() => document.body.classList.remove('blackhole'), 6000);
-      unlock('blackhole');
-    }
-
-    if (!bossLock) {
+    if (!bossLock && !state.bossWon) {
       heat = Math.min(10, heat + 1);
       updateHeat();
       if (heat >= 10) { bossLock = true; updateHeat(); setTimeout(startBoss, 320); }
@@ -580,7 +634,9 @@
     if (!hat) return;
     if (state.shop.includes(id)) {
       state.hat = state.hat === id ? '' : id;
-      save(); drawFrog(false, false); renderSkins(); sfx('click'); return;
+      save(); drawFrog(false, false); renderSkins(); sfx('click');
+      if (state.hat) unlock('shop');
+      return;
     }
     if (hat.cost > 0) {
       if (state.flies < hat.cost) { toast('НЕ ХВАТАЕТ МУХ'); sfx('no'); return; }
@@ -589,8 +645,30 @@
     }
     state.hat = id;
     save(); drawFrog(false, false); renderSkins(); refreshHud();
+    unlock('shop');
     sfx('win'); toast('КУПЛЕНО: ' + hat.name);
   });
+
+  /* ---------- босс ---------- */
+  /* ---------- уровень = возраст ---------- */
+  const BIRTH = new Date('2009-12-13T09:45:00+03:00');
+  function levelInfo() {
+    const now = new Date();
+    const mk = (y) => { const d = new Date(BIRTH.getTime()); d.setFullYear(y); return d; };
+    let age = now.getFullYear() - BIRTH.getFullYear();
+    if (now < mk(BIRTH.getFullYear() + age)) age--;
+    const last = mk(BIRTH.getFullYear() + age);
+    const next = mk(BIRTH.getFullYear() + age + 1);
+    const pct = Math.min(100, Math.max(0, ((now - last) / (next - last)) * 100));
+    const days = Math.max(0, Math.ceil((next - now) / 86400000));
+    return { age: age, next: age + 1, pct: pct, days: days };
+  }
+  function plural(n, one, few, many) {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+    return many;
+  }
 
   /* ---------- босс ---------- */
   const bossModal = document.createElement('div');
@@ -601,20 +679,28 @@
     '<div class="modal-card">' +
       '<div class="modal-head"><div class="modal-title">ЛЯГУШКА-БОСС</div>' +
         '<button class="modal-close" data-close="1" type="button">X</button></div>' +
-      '<svg class="boss-face" id="bossSvg" viewBox="0 0 16 13"></svg>' +
-      '<div class="boss-bar"><div class="boss-fill" id="bossFill"></div></div>' +
-      '<div class="boss-hp" id="bossHp"></div>' +
-      '<p class="boss-text" id="bossText">БОСС В ЯРОСТИ. КЛИКАЙ, ЧТОБЫ УСПОКОИТЬ.</p>' +
-      '<button class="boss-tap" id="calmBtn" type="button">УСПОКОИТЬ</button>' +
-      '<p class="modal-note">Ярость растёт сама. Каждый 7-й клик босс уворачивается, а за простой злится сильнее. Награда: 50 мух.</p>' +
+      '<div id="bossFight">' +
+        '<svg class="boss-face" id="bossSvg" viewBox="0 0 16 13"></svg>' +
+        '<div class="boss-bar"><div class="boss-fill" id="bossFill"></div></div>' +
+        '<div class="boss-hp" id="bossHp"></div>' +
+        '<p class="boss-text" id="bossText">БОСС ЗЛИТСЯ. КЛИКАЙ, ЧТОБЫ УСПОКОИТЬ.</p>' +
+        '<button class="boss-tap" id="calmBtn" type="button">УСПОКОИТЬ</button>' +
+        '<p class="modal-note">Босс больше не злится сам: ярость только убывает. Каждый 15-й клик он уворачивается.</p>' +
+      '</div>' +
+      '<div id="bossWin" hidden>' +
+        '<div class="lvl-badge">УРОВЕНЬ <b id="lvlAge">16</b></div>' +
+        '<div class="lvl-bar"><div class="lvl-fill" id="lvlFill"></div></div>' +
+        '<p class="lvl-text" id="lvlPct">16 ЛЕТ · 97% ДО 17</p>' +
+        '<p class="modal-note" id="lvlNote"></p>' +
+        '<button class="boss-tap" id="bossAgain" type="button">ЕЩЁ РАЗ</button>' +
+      '</div>' +
     '</div>';
   document.body.appendChild(bossModal);
   if ($('bossSvg')) $('bossSvg').innerHTML = art(BOSS_ART, PAL, 0, 0);
 
   const BOSS_START = 45;
-  const BOSS_RISE = 2.6;     // за тик
-  const BOSS_TICK = 500;     // мс
-  let bossAnger = BOSS_START, bossOn = false, bossTimer = null, bossTaps = 0, lastTap = 0, bossStartAt = 0;
+  const BOSS_HIT = 5.4;      // сколько ярости снимает клик
+  let bossAnger = BOSS_START, bossOn = false, bossTaps = 0;
 
   function drawBoss() {
     if ($('bossFill')) $('bossFill').style.width = bossAnger + '%';
@@ -625,10 +711,20 @@
     }
     const txt = $('bossText');
     if (txt) {
-      txt.textContent = Date.now() - bossStartAt > 30000 ? 'БОСС В ЯРОСТИ! ЖМИ БЫСТРЕЕ!' :
-        bossAnger > 85 ? 'БОСС В ЯРОСТИ! ЖМИ БЫСТРЕЕ!' :
-        bossAnger > 60 ? 'БОСС ОЧЕНЬ ЗОЛ.' :
-        bossAnger > 30 ? 'БОСС ВОРЧИТ...' : 'БОСС ПОЧТИ СПОКОЕН';
+      txt.textContent = bossAnger > 70 ? 'БОСС ОЧЕНЬ ЗОЛ.' :
+        bossAnger > 40 ? 'БОСС ВОРЧИТ...' :
+        bossAnger > 15 ? 'БОСС ПОЧТИ СПОКОЕН' : 'ЕЩЁ ЧУТЬ-ЧУТЬ!';
+    }
+  }
+  function paintLevel() {
+    const L = levelInfo();
+    if ($('lvlAge')) $('lvlAge').textContent = L.age;
+    if ($('lvlFill')) $('lvlFill').style.width = L.pct.toFixed(1) + '%';
+    if ($('lvlPct')) $('lvlPct').textContent = L.age + ' ЛЕТ · ' + Math.floor(L.pct) + '% ДО ' + L.next;
+    if ($('lvlNote')) {
+      $('lvlNote').textContent = L.days > 0
+        ? 'ДО УРОВНЯ ' + L.next + ' ОСТАЛОСЬ ' + L.days + ' ' + plural(L.days, 'ДЕНЬ', 'ДНЯ', 'ДНЕЙ')
+        : 'НОВЫЙ УРОВЕНЬ ОТКРЫТ · С ДНЁМ РОЖДЕНИЯ!';
     }
   }
   function startBoss() {
@@ -636,36 +732,32 @@
     bossOn = true;
     bossAnger = BOSS_START;
     bossTaps = 0;
-    lastTap = Date.now();
-    bossStartAt = Date.now();
+    if ($('bossFight')) $('bossFight').hidden = false;
+    if ($('bossWin')) $('bossWin').hidden = true;
     bossModal.hidden = false;
     drawBoss();
     sfx('boss');
     haptic('heavy');
-    bossTimer = setInterval(() => {
-      if (!bossOn) return;
-      const enraged = Date.now() - bossStartAt > 30000;
-      bossAnger = Math.min(100, bossAnger + BOSS_RISE * (enraged ? 1.7 : 1));
-      if (lastTap && Date.now() - lastTap > 3000) bossAnger = Math.min(100, bossAnger + 5);
-      drawBoss();
-      if (bossAnger >= 100) endBoss(false);
-    }, BOSS_TICK);
   }
   function endBoss(win) {
     if (!bossOn) return;
     bossOn = false;
-    clearInterval(bossTimer);
-    bossModal.hidden = true;
     bossLock = false;
     heat = 0;
-    updateHeat();
     if (win) {
       state.flies += 50;
+      state.bossWon = true;
       save(); refreshHud();
       unlock('boss');
       sfx('win'); hearts(30); confetti(40);
       toast('БОСС УСПОКОЕН! +50 МУХ');
+      if ($('bossFight')) $('bossFight').hidden = true;
+      if ($('bossWin')) $('bossWin').hidden = false;
+      paintLevel();
+      updateHeat();
     } else {
+      bossModal.hidden = true;
+      updateHeat();
       sfx('no');
       document.body.classList.add('lava');
       setTimeout(() => document.body.classList.remove('lava'), 7000);
@@ -676,21 +768,26 @@
   if (calmBtn) calmBtn.addEventListener('click', () => {
     if (!bossOn) return;
     bossTaps++;
-    lastTap = Date.now();
-    if (bossTaps % 10 === 0) {
-      bossAnger = Math.min(100, bossAnger + 5);
+    if (bossTaps % 15 === 0) {
+      bossAnger = Math.min(100, bossAnger + 3);
       sfx('dodge');
-      haptic('heavy');
       toast('БОСС УВЕРНУЛСЯ!');
     } else {
-      bossAnger = Math.max(0, bossAnger - (4.6 + Math.random() * 1.1));
+      bossAnger = Math.max(0, bossAnger - (BOSS_HIT + Math.random() * 1.2));
       sfx('click');
+      haptic('light');
     }
     drawBoss();
     if (bossAnger <= 0) endBoss(true);
   });
+  if ($('bossAgain')) $('bossAgain').addEventListener('click', () => startBoss());
+  const bossSummon = $('bossSummon');
+  if (bossSummon) bossSummon.addEventListener('click', () => { if (!bossOn) startBoss(); });
   bossModal.addEventListener('click', (e) => {
-    if (e.target.dataset.close || e.target === bossModal) endBoss(false);
+    if (e.target.dataset.close || e.target === bossModal) {
+      if (bossOn) { bossOn = false; bossLock = false; heat = 0; updateHeat(); }
+      bossModal.hidden = true;
+    }
   });
 
   /* ---------- секреты ---------- */
@@ -736,6 +833,8 @@
       if ($('unlocked')) $('unlocked').hidden = false;
     } catch (e) {}
   }
+  const lockedBox = $('locked');
+  if (lockedBox) lockedBox.addEventListener('click', () => { unlock('chest'); sfx('click'); });
   function secretTick() {
     if (secretOpen) return;
     const el = $('lockTimer');
@@ -757,7 +856,9 @@
   renderFeed();
   renderPet();
   renderSkins();
+  updateHeat();
   paintGuests();
+  if (partyMode) startParty();
   loadGuests();
   loadFeed();
   setInterval(loadFeed, 30000);

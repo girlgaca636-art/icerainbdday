@@ -329,6 +329,51 @@ body.minecraft .px-floor{filter:grayscale(.75) brightness(1.25)}
 body.lava .px-floor{filter:hue-rotate(-45deg) saturate(1.8) brightness(.85)}
 body.blackhole .px-floor{opacity:.15}
 
+/* ---------- уровень / возраст ---------- */
+.h2-count{margin-left:auto;font-family:var(--mono);font-size:15px;color:var(--lime);letter-spacing:1px}
+.boss-summon{margin-top:2px;font-size:7px;padding:10px 6px}
+.heat-fill.lvl{background:repeating-linear-gradient(90deg,var(--lime) 0 8px,var(--lime2) 8px 10px);transition:width .3s steps(4)}
+.lvl-badge{font-family:var(--font);font-size:9px;color:var(--cream);text-align:center;letter-spacing:1px;margin:8px 0 10px}
+.lvl-badge b{color:var(--lime);font-size:22px;display:block;margin-top:8px;text-shadow:3px 3px 0 #000}
+.lvl-bar{position:relative;height:22px;background:var(--edge);border:3px solid #000;box-shadow:inset 2px 2px 0 #0a1406}
+.lvl-fill{height:100%;width:0;background:repeating-linear-gradient(90deg,var(--lime) 0 10px,var(--lime2) 10px 13px);transition:width .4s steps(5)}
+.lvl-text{font-family:var(--font);font-size:8px;color:var(--lime3);text-align:center;margin:10px 0 4px;letter-spacing:1px}
+
+/* ---------- режим дня рождения (13.12) ---------- */
+.party-flag{
+  font-family:var(--font);font-size:9px;letter-spacing:1px;color:#10200a;
+  background:var(--gold);border:3px solid var(--edge);
+  padding:7px 8px;box-shadow:4px 4px 0 #000;
+  animation:flagBob 1.6s steps(2) infinite;
+}
+@keyframes flagBob{50%{transform:translateY(-3px)}}
+body.party .px-floor::after{animation:floorParty 1.2s steps(2) infinite}
+@keyframes floorParty{
+  0%{filter:hue-rotate(0deg) brightness(1)}
+  33%{filter:hue-rotate(70deg) brightness(1.55)}
+  66%{filter:hue-rotate(-60deg) brightness(1.3)}
+  100%{filter:hue-rotate(0deg) brightness(1)}
+}
+body.party .px-floor::before{animation:floorParty 2.4s steps(2) infinite reverse}
+body.party .panel{border-color:#1b3a0d;animation:partyEdge 2.2s steps(4) infinite}
+@keyframes partyEdge{
+  0%,100%{border-color:#1b3a0d;box-shadow:inset -4px -4px 0 #16240f,inset 4px 4px 0 #34502a,6px 6px 0 #000}
+  50%{border-color:var(--pink);box-shadow:inset -4px -4px 0 #16240f,inset 4px 4px 0 #34502a,6px 6px 0 #000,0 0 18px rgba(255,94,168,.35)}
+}
+body.party .title{animation:titleGlow 1.8s steps(3) infinite}
+@keyframes titleGlow{
+  0%,100%{text-shadow:4px 4px 0 #000,0 0 12px rgba(166,226,46,.35)}
+  50%{text-shadow:4px 4px 0 #000,0 0 22px rgba(255,210,62,.75)}
+}
+body.party .frog-btn{animation:frogBounce 1.4s steps(3) infinite}
+@keyframes frogBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+body.party .heat-fill{animation:heatParty 1.5s steps(3) infinite}
+@keyframes heatParty{50%{filter:hue-rotate(90deg)}}
+@media (prefers-reduced-motion:reduce){
+  body.party .px-floor::after,body.party .px-floor::before,body.party .panel,
+  body.party .title,body.party .frog-btn,body.party .heat-fill,.party-flag{animation:none}
+}
+
 /* ---------- fx ---------- */
 .fx-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
 .toast{
