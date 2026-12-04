@@ -762,9 +762,9 @@
   if ($('bossSvg')) $('bossSvg').innerHTML = art(BOSS_ART, PAL, 0, 0);
 
   const BOSS_START = 48;
-  const BOSS_HIT = 5.4;      // сколько ярости снимает клик
+  const BOSS_HIT = 1.5;      // сколько ярости снимает клик
   const BOSS_RISE = 3.0;     // сколько ярости капает за тик
-  const BOSS_TICK = 500;     // мс
+  const BOSS_TICK = 250;     // мс
   let bossAnger = BOSS_START, bossOn = false, bossTaps = 0, bossTimer = null, bossStartAt = 0;
 
   function drawBoss() {
