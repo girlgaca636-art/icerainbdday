@@ -997,11 +997,17 @@
   }
 
   /* ---------- голосование ---------- */
-  let poll = { options: [], total: 0, me: null };
+  const POLL_FALLBACK = [
+    { id: 'games', title: 'НАСТОЛКИ', icon: '🎲' },
+    { id: 'karaoke', title: 'КАРАОКЕ', icon: '🎤' },
+    { id: 'dance', title: 'ТАНЦЫ', icon: '💃' },
+    { id: 'movie', title: 'КИНО', icon: '🍿' }
+  ];
+  let poll = { options: [], total: 0, me: null, offline: false };
   function paintPoll() {
     const box = $('pollList');
     if (!box) return;
-    if (!poll.options.length) { box.innerHTML = '<p class="note">Голосование недоступно.</p>'; return; }
+    if (!poll.options.length) { box.innerHTML = '<p class="note">Загружаю варианты...</p>'; return; }
     box.innerHTML = poll.options.map((o) =>
       '<button class="poll-item' + (poll.me === o.id ? ' mine' : '') + '" type="button" data-option="' + o.id + '">' +
         '<span class="poll-fill" style="width:' + o.percent + '%"></span>' +
@@ -1010,7 +1016,8 @@
       '</button>').join('');
     if ($('pollStatus')) {
       const n = poll.total;
-      $('pollStatus').textContent = n ? 'ГОЛОСОВ: ' + n + (poll.me ? ' · ТВОЙ ВЫБОР ОТМЕЧЕН' : '') : 'ПОКА НИКТО НЕ ГОЛОСОВАЛ';
+      const tail = poll.offline ? ' · ОФЛАЙН, ГОЛОСА С ЭТОГО УСТРОЙСТВА' : '';
+      $('pollStatus').textContent = (n ? 'ГОЛОСОВ: ' + n + (poll.me ? ' · ТВОЙ ВЫБОР ОТМЕЧЕН' : '') : 'ПОКА НИКТО НЕ ГОЛОСОВАЛ') + tail;
     }
   }
   async function loadPoll() {
@@ -1020,7 +1027,20 @@
       if (!r.ok) throw new Error(r.status);
       poll = await r.json();
       paintPoll();
-    } catch (e) { paintPoll(); }
+    } catch (e) {
+      const votes = store.get('lev_votes', {});
+      poll = {
+        options: POLL_FALLBACK.map((o) => ({ ...o, votes: 0, percent: 0 })),
+        total: 0,
+        me: votes[clientId] || null,
+        offline: true
+      };
+      if (poll.me) {
+        poll.options = poll.options.map((o) => ({ ...o, votes: o.id === poll.me ? 1 : 0, percent: o.id === poll.me ? 100 : 0 }));
+        poll.total = 1;
+      }
+      paintPoll();
+    }
   }
   if ($('pollList')) $('pollList').addEventListener('click', async (ev) => {
     const btn = ev.target.closest('[data-option]');
