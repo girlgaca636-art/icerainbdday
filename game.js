@@ -611,8 +611,8 @@
   document.body.appendChild(bossModal);
   if ($('bossSvg')) $('bossSvg').innerHTML = art(BOSS_ART, PAL, 0, 0);
 
-  const BOSS_START = 62;
-  const BOSS_RISE = 4.0;     // за тик
+  const BOSS_START = 45;
+  const BOSS_RISE = 2.6;     // за тик
   const BOSS_TICK = 500;     // мс
   let bossAnger = BOSS_START, bossOn = false, bossTimer = null, bossTaps = 0, lastTap = 0, bossStartAt = 0;
 
@@ -625,7 +625,7 @@
     }
     const txt = $('bossText');
     if (txt) {
-      txt.textContent = Date.now() - bossStartAt > 20000 ? 'БОСС В ЯРОСТИ! ЖМИ БЫСТРЕЕ!' :
+      txt.textContent = Date.now() - bossStartAt > 30000 ? 'БОСС В ЯРОСТИ! ЖМИ БЫСТРЕЕ!' :
         bossAnger > 85 ? 'БОСС В ЯРОСТИ! ЖМИ БЫСТРЕЕ!' :
         bossAnger > 60 ? 'БОСС ОЧЕНЬ ЗОЛ.' :
         bossAnger > 30 ? 'БОСС ВОРЧИТ...' : 'БОСС ПОЧТИ СПОКОЕН';
@@ -644,9 +644,9 @@
     haptic('heavy');
     bossTimer = setInterval(() => {
       if (!bossOn) return;
-      const enraged = Date.now() - bossStartAt > 20000;
-      bossAnger = Math.min(100, bossAnger + BOSS_RISE * (enraged ? 2.5 : 1));
-      if (lastTap && Date.now() - lastTap > 2200) bossAnger = Math.min(100, bossAnger + 5);
+      const enraged = Date.now() - bossStartAt > 30000;
+      bossAnger = Math.min(100, bossAnger + BOSS_RISE * (enraged ? 1.7 : 1));
+      if (lastTap && Date.now() - lastTap > 3000) bossAnger = Math.min(100, bossAnger + 5);
       drawBoss();
       if (bossAnger >= 100) endBoss(false);
     }, BOSS_TICK);
@@ -677,13 +677,13 @@
     if (!bossOn) return;
     bossTaps++;
     lastTap = Date.now();
-    if (bossTaps % 7 === 0) {
-      bossAnger = Math.min(100, bossAnger + 7);
+    if (bossTaps % 10 === 0) {
+      bossAnger = Math.min(100, bossAnger + 5);
       sfx('dodge');
       haptic('heavy');
       toast('БОСС УВЕРНУЛСЯ!');
     } else {
-      bossAnger = Math.max(0, bossAnger - (3.0 + Math.random() * 0.9));
+      bossAnger = Math.max(0, bossAnger - (4.6 + Math.random() * 1.1));
       sfx('click');
     }
     drawBoss();
