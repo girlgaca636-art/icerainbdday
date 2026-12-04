@@ -300,6 +300,35 @@ main{
 .boss-hp i{width:14px;height:14px;background:#2a3f1e;border:2px solid var(--edge)}
 .boss-hp i.on{background:var(--lime)}
 
+/* ---------- пиксельный пол ---------- */
+.px-floor{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.px-floor::before{
+  content:'';position:absolute;inset:0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(3,8,2,.55) 0 1px, rgba(0,0,0,0) 1px 16px),
+    repeating-linear-gradient(90deg, rgba(3,8,2,.55) 0 1px, rgba(0,0,0,0) 1px 16px),
+    repeating-linear-gradient(0deg, #28401c 0 16px, #1d3013 16px 32px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 16px, rgba(0,0,0,0) 16px 32px);
+  -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,0) 20%, rgba(0,0,0,.45) 44%, #000 68%);
+  mask-image:linear-gradient(to bottom, rgba(0,0,0,0) 20%, rgba(0,0,0,.45) 44%, #000 68%);
+  opacity:.5;
+}
+.px-floor::after{
+  content:'';position:absolute;inset:0;
+  background-image:
+    linear-gradient(to bottom, rgba(0,0,0,0) 0 46%, rgba(166,226,46,.18) 46% 47.2%, rgba(0,0,0,0) 47.4%),
+    repeating-linear-gradient(0deg, rgba(2,6,1,.75) 0 2px, rgba(0,0,0,0) 2px 44px),
+    repeating-linear-gradient(90deg, rgba(2,6,1,.75) 0 2px, rgba(0,0,0,0) 2px 44px),
+    repeating-linear-gradient(0deg, #2c4520 0 22px, #203314 22px 44px),
+    repeating-linear-gradient(90deg, rgba(166,226,46,.07) 0 22px, rgba(0,0,0,.16) 22px 44px);
+  -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,0) 38%, rgba(0,0,0,.3) 56%, rgba(0,0,0,.85) 88%, #000 100%);
+  mask-image:linear-gradient(to bottom, rgba(0,0,0,0) 38%, rgba(0,0,0,.3) 56%, rgba(0,0,0,.85) 88%, #000 100%);
+  opacity:.95;
+}
+body.minecraft .px-floor{filter:grayscale(.75) brightness(1.25)}
+body.lava .px-floor{filter:hue-rotate(-45deg) saturate(1.8) brightness(.85)}
+body.blackhole .px-floor{opacity:.15}
+
 /* ---------- fx ---------- */
 .fx-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
 .toast{
