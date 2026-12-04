@@ -332,6 +332,9 @@
     { id: 'clicker', icon: '🧢', title: 'ГАРДЕРОБ', desc: 'Открыть скины' },
     { id: 'shop', icon: '👑', title: 'МОДНИК', desc: 'Надеть любую шапку' },
     { id: 'pet', icon: '🥚', title: 'ПИТОМЕЦ', desc: 'Эволюция питомца' },
+    { id: 'wish', icon: '💬', title: 'ЛЕТОПИСЕЦ', desc: 'Оставить пожелание' },
+    { id: 'quest', icon: '🎲', title: 'ЗАДАНИЕ', desc: 'Крутить задание на вечер' },
+    { id: 'vote', icon: '🗳', title: 'ГОЛОС', desc: 'Проголосовать за затею' },
     { id: 'storm', icon: '⛈', title: 'ГРОЗОВОЙ', desc: 'Konami-код' },
     { id: 'waffle', icon: '🧇', title: 'ВАФЕЛЬНЫЙ', desc: 'Секретное слово' }
   ];
@@ -685,7 +688,7 @@
         '<div class="boss-hp" id="bossHp"></div>' +
         '<p class="boss-text" id="bossText">БОСС ЗЛИТСЯ. КЛИКАЙ, ЧТОБЫ УСПОКОИТЬ.</p>' +
         '<button class="boss-tap" id="calmBtn" type="button">УСПОКОИТЬ</button>' +
-        '<p class="modal-note">Босс больше не злится сам: ярость только убывает. Каждый 15-й клик он уворачивается.</p>' +
+        '<p class="modal-note">Ярость потихоньку капает сама, а клик её снимает. Каждый 15-й клик босс уворачивается. Через 30 секунд злится вдвое быстрее — не тяни.</p>' +
       '</div>' +
       '<div id="bossWin" hidden>' +
         '<div class="lvl-badge">УРОВЕНЬ <b id="lvlAge">16</b></div>' +
@@ -698,9 +701,11 @@
   document.body.appendChild(bossModal);
   if ($('bossSvg')) $('bossSvg').innerHTML = art(BOSS_ART, PAL, 0, 0);
 
-  const BOSS_START = 45;
+  const BOSS_START = 48;
   const BOSS_HIT = 5.4;      // сколько ярости снимает клик
-  let bossAnger = BOSS_START, bossOn = false, bossTaps = 0;
+  const BOSS_RISE = 2.0;     // сколько ярости капает за тик
+  const BOSS_TICK = 500;     // мс
+  let bossAnger = BOSS_START, bossOn = false, bossTaps = 0, bossTimer = null, bossStartAt = 0;
 
   function drawBoss() {
     if ($('bossFill')) $('bossFill').style.width = bossAnger + '%';
@@ -732,16 +737,26 @@
     bossOn = true;
     bossAnger = BOSS_START;
     bossTaps = 0;
+    bossStartAt = Date.now();
     if ($('bossFight')) $('bossFight').hidden = false;
     if ($('bossWin')) $('bossWin').hidden = true;
     bossModal.hidden = false;
     drawBoss();
     sfx('boss');
     haptic('heavy');
+    clearInterval(bossTimer);
+    bossTimer = setInterval(() => {
+      if (!bossOn) return;
+      const enraged = Date.now() - bossStartAt > 30000;
+      bossAnger = Math.min(100, bossAnger + BOSS_RISE * (enraged ? 1.9 : 1));
+      drawBoss();
+      if (bossAnger >= 100) endBoss(false);
+    }, BOSS_TICK);
   }
   function endBoss(win) {
     if (!bossOn) return;
     bossOn = false;
+    clearInterval(bossTimer);
     bossLock = false;
     heat = 0;
     if (win) {
@@ -769,7 +784,7 @@
     if (!bossOn) return;
     bossTaps++;
     if (bossTaps % 15 === 0) {
-      bossAnger = Math.min(100, bossAnger + 3);
+      bossAnger = Math.min(100, bossAnger + 4);
       sfx('dodge');
       toast('БОСС УВЕРНУЛСЯ!');
     } else {
@@ -785,7 +800,7 @@
   if (bossSummon) bossSummon.addEventListener('click', () => { if (!bossOn) startBoss(); });
   bossModal.addEventListener('click', (e) => {
     if (e.target.dataset.close || e.target === bossModal) {
-      if (bossOn) { bossOn = false; bossLock = false; heat = 0; updateHeat(); }
+      if (bossOn) { bossOn = false; clearInterval(bossTimer); bossLock = false; heat = 0; updateHeat(); }
       bossModal.hidden = true;
     }
   });
@@ -811,6 +826,175 @@
     clearTimeout(hudTimer);
     hudTimer = setTimeout(() => (hudTaps = 0), 1200);
     if (hudTaps >= 5) { hudTaps = 0; tacos(30); unlock('waffle'); toast('ВАФЕЛЬНЫЕ ТАКОСЫ!'); }
+  });
+
+
+  /* ---------- гостевая книга ---------- */
+  let wishes = store.get('lev_wishes', []);
+
+  function paintWishes(items) {
+    const list = $('wishList');
+    if (!list) return;
+    if (!items.length) { list.innerHTML = '<li class="empty">Пока пусто. Будь первым.</li>'; return; }
+    list.innerHTML = items.map((w) =>
+      '<li><b>' + esc(w.name) + '</b>' + esc(w.text) +
+      (w.at ? '<span class="wish-time">' + fmt(w.at) + '</span>' : '') + '</li>').join('');
+  }
+
+  async function loadWishes() {
+    if (!API) { paintWishes(wishes); return; }
+    try {
+      const r = await fetch(API + '/api/wishes?client_id=' + encodeURIComponent(clientId));
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      wishes = d.items || [];
+      paintWishes(wishes);
+      if (d.me && $('wishText') && !$('wishText').value) {
+        $('wishText').value = d.me.text || '';
+        if ($('wishName') && !$('wishName').value) $('wishName').value = d.me.name || '';
+      }
+    } catch (e) { paintWishes(wishes); }
+  }
+
+  const wishForm = $('wishForm');
+  if (wishForm) wishForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const name = (($('wishName').value || '') || state.name || '').trim();
+    const text = ($('wishText').value || '').trim();
+    const st = $('wishStatus');
+    if (!name || !text) { if (st) { st.textContent = 'НУЖНО ИМЯ И ПОЖЕЛАНИЕ'; st.classList.add('err'); } return; }
+    if (st) { st.textContent = 'ОТПРАВЛЯЮ...'; st.classList.remove('err'); }
+    const item = { name: name, text: text, at: new Date().toISOString() };
+    try {
+      if (!API) throw new Error('no api');
+      const res = await fetch(API + '/api/wishes', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: clientId, name: name, text: text })
+      });
+      if (res.status === 400) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error === 'rude' ? 'rude' : 'bad');
+      }
+      if (!res.ok) throw new Error(res.status);
+      const d = await res.json();
+      wishes = d.items || wishes;
+      paintWishes(wishes);
+      if ($('wishText')) $('wishText').value = '';
+      if (st) st.textContent = 'ЗАПИСАНО. СПАСИБО!';
+      sfx('win'); confetti(18);
+    } catch (e) {
+      if (String(e.message) === 'rude') {
+        if (st) { st.textContent = 'ДАВАЙ БЕЗ РУГАТЕЛЬСТВ'; st.classList.add('err'); }
+        sfx('no');
+        return;
+      }
+      wishes = wishes.filter((w) => w.name !== name);
+      wishes.push(item);
+      store.set('lev_wishes', wishes);
+      paintWishes(wishes);
+      if ($('wishText')) $('wishText').value = '';
+      if (st) { st.textContent = 'СОХРАНЕНО НА ЭТОМ УСТРОЙСТВЕ. СВЯЗЬ С СЕРВЕРОМ ПРОПАЛА.'; st.classList.add('err'); }
+    }
+    unlock('wish');
+  });
+
+  /* ---------- задание на вечер ---------- */
+  const QUESTS = [
+    { icon: '🎤', text: 'Спой тост вместо речи — минимум четыре строчки.' },
+    { icon: '📸', text: 'Собери общее фото, где все показывают язык.' },
+    { icon: '🍰', text: 'Первым найди, где спрятан торт, и никому не скажи.' },
+    { icon: '🎲', text: 'Придумай настолку из подручных вещей и объясни правила.' },
+    { icon: '💃', text: 'Запусти первый танец вечера.' },
+    { icon: '🧩', text: 'Найди человека в такой же одежде и сделай селфи.' },
+    { icon: '🎁', text: 'Скажи имениннице три слова, которые больше никто не скажет.' },
+    { icon: '🎧', text: 'Поставь трек, под который все встанут.' },
+    { icon: '🕹', text: 'Победи босса-лягушку на этом сайте и покажи экран.' },
+    { icon: '📝', text: 'Оставь пожелание в гостевой книге ниже.' },
+    { icon: '🍕', text: 'Организуй очередь за едой без толкучки.' },
+    { icon: '🔮', text: 'Предскажи, кто первым уйдёт домой, и проверь.' }
+  ];
+  let questIdx = 0;
+  function questHash(id) {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 100000;
+    return h;
+  }
+  function paintQuest() {
+    const q = QUESTS[questIdx % QUESTS.length];
+    if ($('questIcon')) $('questIcon').textContent = q.icon;
+    if ($('questText')) $('questText').textContent = q.text;
+  }
+  if ($('questNext')) {
+    questIdx = store.get('lev_quest_idx', questHash(clientId) % QUESTS.length) % QUESTS.length;
+    paintQuest();
+    $('questNext').addEventListener('click', () => {
+      questIdx = (questIdx + 1) % QUESTS.length;
+      store.set('lev_quest_idx', questIdx);
+      paintQuest();
+      sfx('click'); haptic('light');
+      unlock('quest');
+    });
+  }
+
+  /* ---------- голосование ---------- */
+  let poll = { options: [], total: 0, me: null };
+  function paintPoll() {
+    const box = $('pollList');
+    if (!box) return;
+    if (!poll.options.length) { box.innerHTML = '<p class="note">Голосование недоступно.</p>'; return; }
+    box.innerHTML = poll.options.map((o) =>
+      '<button class="poll-item' + (poll.me === o.id ? ' mine' : '') + '" type="button" data-option="' + o.id + '">' +
+        '<span class="poll-fill" style="width:' + o.percent + '%"></span>' +
+        '<span class="poll-label">' + o.icon + ' ' + o.title + '</span>' +
+        '<span class="poll-pct">' + o.percent + '%</span>' +
+      '</button>').join('');
+    if ($('pollStatus')) {
+      const n = poll.total;
+      $('pollStatus').textContent = n ? 'ГОЛОСОВ: ' + n + (poll.me ? ' · ТВОЙ ВЫБОР ОТМЕЧЕН' : '') : 'ПОКА НИКТО НЕ ГОЛОСОВАЛ';
+    }
+  }
+  async function loadPoll() {
+    if (!API) { paintPoll(); return; }
+    try {
+      const r = await fetch(API + '/api/poll?client_id=' + encodeURIComponent(clientId));
+      if (!r.ok) throw new Error(r.status);
+      poll = await r.json();
+      paintPoll();
+    } catch (e) { paintPoll(); }
+  }
+  if ($('pollList')) $('pollList').addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('[data-option]');
+    if (!btn) return;
+    const option = btn.dataset.option;
+    const prev = poll.me;
+    poll.me = option;
+    poll.options = poll.options.map((o) => {
+      let v = o.votes || 0;
+      if (prev === o.id) v--;
+      if (option === o.id) v++;
+      return { ...o, votes: Math.max(0, v) };
+    });
+    poll.total = poll.options.reduce((a, o) => a + o.votes, 0);
+    poll.options = poll.options.map((o) => ({
+      ...o, percent: poll.total ? Math.round((o.votes / poll.total) * 100) : 0
+    }));
+    paintPoll();
+    sfx('click'); haptic('light');
+    unlock('vote');
+    try {
+      if (!API) throw new Error('no api');
+      const res = await fetch(API + '/api/poll', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: clientId, option: option })
+      });
+      if (!res.ok) throw new Error(res.status);
+      await loadPoll();
+    } catch (e) {
+      const votes = store.get('lev_votes', {});
+      votes[clientId] = option;
+      store.set('lev_votes', votes);
+      paintPoll();
+    }
   });
 
   /* ---------- секретная точка ---------- */
@@ -858,6 +1042,8 @@
   renderSkins();
   updateHeat();
   paintGuests();
+  loadWishes();
+  loadPoll();
   if (partyMode) startParty();
   loadGuests();
   loadFeed();

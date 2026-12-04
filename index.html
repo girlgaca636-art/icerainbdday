@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Tiny5&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230e1a0c'/%3E%3Crect x='3' y='5' width='4' height='4' fill='%23a6e22e'/%3E%3Crect x='9' y='5' width='4' height='4' fill='%23a6e22e'/%3E%3Crect x='2' y='9' width='12' height='4' fill='%235fa53a'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="game.css?v=15">
+<link rel="stylesheet" href="game.css?v=16">
 </head>
 <body>
 
@@ -70,6 +70,25 @@
         <ul class="guest-list" id="notList"><li class="empty">Таких нет</li></ul>
       </div>
     </div>
+  </section>
+
+
+  <section class="panel">
+    <h2 class="h2">ГОСТЕВАЯ КНИГА</h2>
+    <p class="note">Оставь пожелание — оно появится тут у всех.</p>
+    <form id="wishForm" autocomplete="off">
+      <label class="field">
+        <span>ИМЯ</span>
+        <input id="wishName" type="text" maxlength="40" placeholder="Кто пишет">
+      </label>
+      <label class="field">
+        <span>ПОЖЕЛАНИЕ</span>
+        <textarea id="wishText" maxlength="200" rows="3" placeholder="Пара тёплых слов..."></textarea>
+      </label>
+      <button class="btn wide" type="submit">ОТПРАВИТЬ</button>
+      <p class="status" id="wishStatus" role="status"></p>
+    </form>
+    <ul class="wish-list" id="wishList"><li class="empty">Пока пусто</li></ul>
   </section>
 
   <section class="panel">
@@ -285,10 +304,27 @@
     <button class="btn wide" id="petEvolve" type="button">ЭВОЛЮЦИЯ</button>
   </section>
 
+
+  <section class="panel">
+    <h2 class="h2">ЗАДАНИЕ НА ВЕЧЕР</h2>
+    <div class="quest-card">
+      <div class="quest-icon" id="questIcon">🎲</div>
+      <p class="quest-text" id="questText">Жми кнопку — получишь своё задание.</p>
+    </div>
+    <button class="btn wide" id="questNext" type="button">ДРУГОЕ ЗАДАНИЕ</button>
+  </section>
+
   <section class="panel">
     <h2 class="h2">ДОСТИЖЕНИЯ <span class="h2-count" id="achCount"></span></h2>
     <div class="ach-grid" id="achGrid"></div>
     <div class="ach-feed" id="achFeed"><span>Пока пусто</span></div>
+  </section>
+
+
+  <section class="panel">
+    <h2 class="h2">ЧТО ДЕЛАЕМ НА ПРАЗДНИКЕ</h2>
+    <div class="poll" id="pollList"></div>
+    <p class="status" id="pollStatus" role="status">Загружаю голоса...</p>
   </section>
 
   <p class="foot">13.12.2026 · PIXEL QUEST · КВА</p>
@@ -305,6 +341,6 @@
     if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#0e1a0c'); tg.setBackgroundColor('#0e1a0c'); }
   } catch (e) {}
 </script>
-<script src="game.js?v=15"></script>
+<script src="game.js?v=16"></script>
 </body>
 </html>
