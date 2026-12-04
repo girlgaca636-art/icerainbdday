@@ -33,6 +33,24 @@
     store.set('lev_name', state.name);
   }
 
+  /* ---------- внешние карты ---------- */
+  function openExternal(url) {
+    if (!url) return;
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && typeof tg.openLink === 'function') {
+      try { tg.openLink(url, { try_instant_view: false }); return; } catch (e) { try { tg.openLink(url); return; } catch (e2) {} }
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-map-url]');
+    if (!el) return;
+    const url = el.dataset.mapUrl;
+    if (!url) return;
+    e.preventDefault();
+    openExternal(url);
+  });
+
   /* ---------- звук ---------- */
   let audio = null;
   function ac() {
@@ -697,6 +715,41 @@
     hudTimer = setTimeout(() => (hudTaps = 0), 1200);
     if (hudTaps >= 5) { hudTaps = 0; tacos(30); unlock('waffle'); toast('ВАФЕЛЬНЫЕ ТАКОСЫ!'); }
   });
+
+  /* ---------- секретная точка ---------- */
+  const REVEAL = new Date('2026-12-13T10:00:00+03:00');
+  const SECRET_B64 = 'eyJuYW1lIjogIlBpeGVsIFF1ZXN0IiwgIm1ldHJvIjogItC8LiDQodC10YDQv9GD0YXQvtCy0YHQutCw0Y8gLyDQvC4g0JTQvtCx0YDRi9C90LjQvdGB0LrQsNGPIiwgImFkZHIiOiAi0JzQvtGB0LrQstCwLCDQkdC+0LvRjNGI0LDRjyDQodC10YDQv9GD0YXQvtCy0YHQutCw0Y8g0YPQuy4sIDMx0LoxLCDRhtC+0LrQvtC70YzQvdGL0Lkg0Y3RgtCw0LYiLCAicSI6ICLQnNC+0YHQutCy0LAsINCR0L7Qu9GM0YjQsNGPINCh0LXRgNC/0YPRhdC+0LLRgdC60LDRjyDRg9C70LjRhtCwLCAzMdC6MSJ9';
+  let secretOpen = false;
+  function revealSecret() {
+    if (secretOpen) return;
+    secretOpen = true;
+    try {
+      const bytes = Uint8Array.from(atob(SECRET_B64), (c) => c.charCodeAt(0));
+      const d = JSON.parse(new TextDecoder().decode(bytes));
+      const url = 'https://yandex.ru/maps/?text=' + encodeURIComponent(d.q);
+      if ($('sName')) $('sName').textContent = d.name;
+      if ($('sMetro')) $('sMetro').textContent = d.metro;
+      if ($('sAddr')) $('sAddr').textContent = d.addr;
+      if ($('sMap')) $('sMap').dataset.mapUrl = url;
+      if ($('sLink')) { $('sLink').href = url; $('sLink').dataset.mapUrl = url; }
+      if ($('locked')) $('locked').hidden = true;
+      if ($('unlocked')) $('unlocked').hidden = false;
+    } catch (e) {}
+  }
+  function secretTick() {
+    if (secretOpen) return;
+    const el = $('lockTimer');
+    const diff = REVEAL - new Date();
+    if (diff <= 0) { revealSecret(); return; }
+    if (!el) return;
+    const s = Math.floor(diff / 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    const days = Math.floor(s / 86400);
+    const hms = pad(Math.floor((s % 86400) / 3600)) + ':' + pad(Math.floor((s % 3600) / 60)) + ':' + pad(s % 60);
+    el.textContent = days ? days + ' Д ' + hms : hms;
+  }
+  secretTick();
+  setInterval(secretTick, 1000);
 
   /* ---------- старт ---------- */
   drawFrog(false, false);
