@@ -329,6 +329,7 @@
     { id: 'map', icon: '🗺', title: 'К НАМ ЕДУТ', desc: 'Открыть карту точки сбора' },
     { id: 'chest', icon: '🧰', title: 'ТАЙНА', desc: 'Потрогать сундук' },
     { id: 'rsvp', icon: '💌', title: 'ОТВЕТИЛ', desc: 'Ответить на приглашение' },
+    { id: 'first_rsvp', icon: '🥇', title: 'ПЕРВЫЙ ГОСТЬ', desc: 'Ответить «приду» раньше всех' },
     { id: 'clicker', icon: '🧢', title: 'ГАРДЕРОБ', desc: 'Открыть скины' },
     { id: 'shop', icon: '👑', title: 'МОДНИК', desc: 'Надеть любую шапку' },
     { id: 'pet', icon: '🥚', title: 'ПИТОМЕЦ', desc: 'Эволюция питомца' },
@@ -390,7 +391,7 @@
   function paintGuests() {
     const g = $('goingList'), n = $('notList');
     if (!g || !n) return;
-    const build = (el, names, details, empty) => {
+    const build = (el, names, details, empty, medals) => {
       el.innerHTML = '';
       if (!names.length) {
         const li = document.createElement('li');
@@ -399,6 +400,14 @@
       }
       names.forEach((name, i) => {
         const li = document.createElement('li');
+        if (medals) {
+          const mark = i === 0 ? '🥇' : i === 1 ? '🥈' : (i === names.length - 1 && names.length > 2 ? '🏁' : '');
+          if (mark) {
+            const md = document.createElement('span');
+            md.className = 'medal'; md.textContent = mark;
+            li.appendChild(md);
+          }
+        }
         li.appendChild(document.createTextNode(name));
         const d = details[i];
         if (d && d.at) {
@@ -410,11 +419,46 @@
         el.appendChild(li);
       });
     };
-    build(g, guests.going, guests.going_details, 'Пока никого');
-    build(n, guests.not_going, guests.not_going_details, 'Таких нет');
+    build(g, guests.going, guests.going_details, 'Пока никого', true);
+    build(n, guests.not_going, guests.not_going_details, 'Таких нет', false);
+    paintPodium(guests.going_details || []);
     if ($('goingCount')) $('goingCount').textContent = guests.going.length;
     if ($('notCount')) $('notCount').textContent = guests.not_going.length;
   }
+  function paintPodium(details) {
+    const box = $('podium');
+    if (!box) return;
+    const list = (details || []).filter((d) => d && d.name);
+    if (!list.length) {
+      box.innerHTML = '<div class="podium-row empty"><span class="podium-rank">ПУСТО</span>' +
+        '<span class="podium-name">Ещё никто не ответил — стань первым</span></div>';
+      return;
+    }
+    const row = (cls, rank, item) => item
+      ? '<div class="podium-row ' + cls + '"><span class="podium-rank">' + rank + '</span>' +
+        '<span class="podium-name">' + esc(item.name) + '</span>' +
+        '<span class="podium-time">' + (item.at ? fmt(item.at) : '') + '</span></div>'
+      : '';
+    const parts = [row('', 'ПЕРВЫЙ', list[0])];
+    if (list.length > 2) parts.push(row('second', 'ВТОРОЙ', list[1]));
+    if (list.length > 1) parts.push(row('last', 'ПОСЛЕДНИЙ', list[list.length - 1]));
+    box.innerHTML = parts.join('');
+  }
+
+  const PARTY_AT = new Date('2026-12-13T09:45:00+03:00');
+  function paintCountdown() {
+    const el = $('partyCountdown');
+    if (!el) return;
+    const diff = PARTY_AT - new Date();
+    if (diff <= 0) { el.textContent = 'ПРАЗДНИК УЖЕ ИДЁТ. КВА!'; return; }
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    el.textContent = 'ДО ВСТРЕЧИ: ' + d + ' ' + plural(d, 'ДЕНЬ', 'ДНЯ', 'ДНЕЙ') + ' · ' + h + ' Ч ' + String(m).padStart(2, '0') + ' МИН';
+  }
+  paintCountdown();
+  setInterval(paintCountdown, 30000);
+
   async function loadGuests() {
     if (!API) { paintGuests(); return; }
     try {
@@ -439,8 +483,17 @@
       const going = ev.submitter ? ev.submitter.dataset.going === '1' : true;
       const name = ($('guestName').value || '').trim();
       if (!name) { setStatus('Напиши имя, чтобы Лев знал, кто ответил.', true); $('guestName').focus(); return; }
+      if (/вафл|waffle/i.test(name)) {
+        const inp = $('guestName');
+        if (inp) inp.value = '';
+        unlock('waffle');
+        tacos(30); confetti(16); sfx('magic');
+        toast('КОД-СЛОВО ПРИНЯТ: ВАФЛЯ');
+        setStatus('КОД ПРИНЯТ. В СПИСКЕ ТЕБЯ НЕТ — ЭТО СЕКРЕТ.', false);
+        haptic('heavy');
+        return;
+      }
       state.name = name; save();
-      if (/вафл/i.test(name)) { unlock('waffle'); tacos(30); }
       const btns = form.querySelectorAll('button[data-going]');
       btns.forEach((b) => (b.disabled = true));
       setStatus('СОХРАНЯЮ...');
@@ -454,16 +507,23 @@
         const d = await res.json();
         guests = Object.assign(guests, d);
         paintGuests();
+        if (going && (d.first ? d.first.name === name : (d.going || [])[0] === name)) {
+          unlock('first_rsvp');
+          toast('ТЫ ПЕРВЫЙ ГОСТЬ!');
+        }
         setStatus(going ? 'УРА! ЖДЁМ ТЕБЯ 13.12 В 09:45.' : 'ЖАЛЬ! ЕСЛИ ПЛАНЫ ИЗМЕНЯТСЯ — ПРОСТО НАЖМИ «ПРИДУ».');
       } catch (e) {
         localGuests = localGuests.filter((x) => x.name !== name);
         localGuests.push({ name: name, going: going, at: new Date().toISOString() });
+        localGuests.sort((a, b) => new Date(a.at) - new Date(b.at));
         store.set('lev_local_guests', localGuests);
-        guests.going = localGuests.filter((x) => x.going).map((x) => x.name);
+        const goingLocal = localGuests.filter((x) => x.going);
+        guests.going = goingLocal.map((x) => x.name);
         guests.not_going = localGuests.filter((x) => !x.going).map((x) => x.name);
-        guests.going_details = localGuests.filter((x) => x.going);
+        guests.going_details = goingLocal;
         guests.not_going_details = localGuests.filter((x) => !x.going);
         paintGuests();
+        if (going && goingLocal[0] && goingLocal[0].name === name) unlock('first_rsvp');
         setStatus('СОХРАНЕНО НА ЭТОМ УСТРОЙСТВЕ. СВЯЗЬ С СЕРВЕРОМ ПРОПАЛА.', true);
       } finally {
         btns.forEach((b) => (b.disabled = false));
