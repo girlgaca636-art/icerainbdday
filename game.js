@@ -1,0 +1,713 @@
+/* ===== PIXEL QUEST · icerainbdday ===== */
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const API = (window.__API_BASE__ || '').replace(/\/$/, '');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  const clientId = store.get('lev_client_id', '') || (Math.random().toString(36).slice(2) + Date.now().toString(36));
+  store.set('lev_client_id', clientId);
+
+  const state = {
+    clicks: store.get('lev_clicks', 0),
+    flies: store.get('lev_flies', 0),
+    unlocked: new Set(store.get('lev_achievements', [])),
+    shop: store.get('lev_shop', []),
+    hat: store.get('lev_hat', ''),
+    pet: store.get('lev_pet', 0),
+    name: store.get('lev_name', 'Гость')
+  };
+  function save() {
+    store.set('lev_clicks', state.clicks);
+    store.set('lev_flies', state.flies);
+    store.set('lev_achievements', [...state.unlocked]);
+    store.set('lev_shop', state.shop);
+    store.set('lev_hat', state.hat);
+    store.set('lev_pet', state.pet);
+    store.set('lev_name', state.name);
+  }
+
+  /* ---------- звук ---------- */
+  let audio = null;
+  function ac() {
+    if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+    if (audio.state === 'suspended') audio.resume();
+    return audio;
+  }
+  function tone(freq, dur, type, vol, delay) {
+    const a = ac(); if (!a) return;
+    const t = a.currentTime + (delay || 0);
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.03, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(a.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function sfx(kind) {
+    if (kind === 'click') { tone(520, .05, 'square', .03); tone(780, .04, 'square', .02, .045); }
+    if (kind === 'yes') [523, 659, 784, 1047].forEach((f, i) => tone(f, .11, 'square', .04, i * .07));
+    if (kind === 'no') [330, 247, 165].forEach((f, i) => tone(f, .16, 'triangle', .035, i * .1));
+    if (kind === 'win') [659, 784, 988, 1319].forEach((f, i) => tone(f, .12, 'square', .04, i * .08));
+    if (kind === 'boss') [110, 92, 73, 55].forEach((f, i) => tone(f, .3, 'sawtooth', .04, i * .17));
+    if (kind === 'magic') [880, 1175, 1568].forEach((f, i) => tone(f, .08, 'sine', .03, i * .05));
+    if (kind === 'dodge') { tone(180, .12, 'sawtooth', .035); tone(120, .16, 'sawtooth', .03, .09); }
+  }
+  let musicOn = false, musicTimer = null, step = 0;
+  const BASS = [131, 131, 165, 196, 131, 165, 196, 247];
+  const LEAD = [523, 659, 784, 659, 587, 698, 880, 698];
+  function musicTick() {
+    if (!musicOn) return;
+    tone(BASS[step % 8], .24, 'triangle', .02);
+    tone(LEAD[step % 8], .11, 'square', .012, .04);
+    if (step % 4 === 0) tone(65, .16, 'sine', .035);
+    step++;
+    musicTimer = setTimeout(musicTick, 300);
+  }
+  const bgm = $('bgm');
+  if (bgm) bgm.addEventListener('click', () => {
+    musicOn = !musicOn;
+    bgm.classList.toggle('on', musicOn);
+    if (musicOn) { ac(); musicTick(); sfx('magic'); } else clearTimeout(musicTimer);
+  });
+
+  /* ---------- пиксельные спрайты ---------- */
+  const PAL = {
+    D: '#12200b', G: '#5fa53a', L: '#8fd14f', W: '#f6f1d5', E: '#0a0a0a',
+    M: '#3a1d1d', B: '#d9c98a', T: '#e05a6d', R: '#e0495f',
+    Y: '#ffd23e', O: '#c99a12', C: '#ff5ea8', K: '#5cc8ff', S: '#2a63a8'
+  };
+
+  const FROG = [
+    '..DDDD....DDDD..',
+    '.DLLLLD..DLLLLD.',
+    '.DLWWED..DLWWED.',
+    '.DLWWED..DLWWED.',
+    'DGGGGGDDDDGGGGGD',
+    'DGLLGGGGGGGGLLGD',
+    'DGGGGGGGGGGGGGGD',
+    'DMMMMMMMMMMMMMMD',
+    'DGBBBBBBBBBBBBGD',
+    'DGGBBBBBBBBBBGGD',
+    '.DGGGGGGGGGGGGD.',
+    'DGGD.DDDDDD.DGGD',
+    'DDDD........DDDD'
+  ];
+  const BLINK = '.DLDDDD..DLDDDD.';
+
+  const BOSS_ART = [
+    '..DDDD....DDDD..',
+    '.DRRRD....DRRRD.',
+    '.DRERD....DRERD.',
+    'DDDRRDDDDDDRRDDD',
+    'DGGGGGGGGGGGGGGD',
+    'DGLLGGGGGGGGLLGD',
+    'DGGGGGGGGGGGGGGD',
+    'DMMMMMMMMMMMMMMD',
+    'DGRRDRRDRRDRRRGD',
+    'DGGRRDRRDRRDRRGD',
+    '.DGGGGGGGGGGGGD.',
+    'DGGD.DDDDDD.DGGD',
+    'DDDD........DDDD',
+    '................'
+  ];
+
+  const HATS = [
+    { id: '', name: 'БЕЗ ШАПКИ', cost: 0 },
+    { id: 'party', name: 'ПАРТИЙНАЯ', cost: 30,
+      rows: ['.......DD.......', '......DCCD......', '.....DCCCCD.....', '....DCCCDCCD....', '...DDDDDDDDDD...'] },
+    { id: 'cap', name: 'КЕПКА', cost: 55,
+      rows: ['....DDDDDDDD....', '...DKKKKKKKKD...', '..DKKKKKKKKKKD..', '.SSKKKKKKKKKKSS.', 'DDDDDDDDDDDDDDDD'] },
+    { id: 'crown', name: 'КОРОНА', cost: 90,
+      rows: ['.D...D....D...D.', '.YD..YD..DY..DY.', '.YYD.YYD.DYY.DYY', '.YYYYYYYYYYYYYYY', '.DDDDDDDDDDDDDDD'] }
+  ];
+
+  function art(rows, map, ox, oy) {
+    let out = '';
+    rows.forEach((row, y) => {
+      [...row].forEach((ch, x) => {
+        const c = map[ch];
+        if (!c) return;
+        out += '<rect x="' + (x + ox) + '" y="' + (y + oy) + '" width="1.06" height="1.06" fill="' + c + '"/>';
+      });
+    });
+    return out;
+  }
+
+  const frogSvg = $('frogSvg');
+  let blinkT = null;
+  function drawFrog(blink, tongue) {
+    if (!frogSvg) return;
+    const rows = FROG.slice();
+    if (blink) rows[2] = BLINK;
+    let out = art(rows, PAL, 0, 0);
+    if (tongue) out += '<rect x="7" y="7" width="2" height="4" fill="' + PAL.T + '"/>' +
+      '<rect x="6" y="11" width="4" height="2" fill="' + PAL.T + '"/>';
+    const hat = HATS.find((h) => h.id === state.hat);
+    if (hat && hat.rows) out += art(hat.rows, PAL, 0, -5);
+    frogSvg.setAttribute('viewBox', hat && hat.rows ? '0 -5 16 18' : '0 0 16 13');
+    frogSvg.innerHTML = out;
+  }
+  function hatPreview(id) {
+    const hat = HATS.find((h) => h.id === id);
+    if (!hat || !hat.rows) return '<svg viewBox="0 0 16 10"><text x="8" y="8" font-size="8" text-anchor="middle" fill="#9db08c" font-family="monospace">∅</text></svg>';
+    return '<svg viewBox="0 0 16 6">' + art(hat.rows, PAL, 0, 0) + '</svg>';
+  }
+
+  /* ---------- частицы ---------- */
+  const fx = document.createElement('canvas');
+  fx.className = 'fx-canvas';
+  document.body.appendChild(fx);
+  const ctx = fx.getContext('2d');
+  let parts = [], dpr = 1;
+  function sizeFx() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    fx.width = innerWidth * dpr; fx.height = innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+  }
+  sizeFx();
+  addEventListener('resize', sizeFx);
+
+  const HEART = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000'];
+  function drawHeart(x, y, s, color) {
+    ctx.fillStyle = color;
+    HEART.forEach((row, ry) => [...row].forEach((c, rx) => {
+      if (c === '1') ctx.fillRect(Math.round(x + rx * s), Math.round(y + ry * s), s, s);
+    }));
+  }
+  function hearts(n) {
+    if (reduced) return;
+    for (let i = 0; i < (n || 16); i++) {
+      parts.push({ kind: 'heart', x: Math.random() * innerWidth, y: innerHeight * (.5 + Math.random() * .45),
+        vx: (Math.random() - .5) * 1.2, vy: -1.4 - Math.random() * 2, s: 2 + Math.floor(Math.random() * 3),
+        c: ['#ff5ea8', '#ff8a3d', '#ffd23e', '#a6e22e'][Math.floor(Math.random() * 4)], life: 150 });
+    }
+  }
+  function rain(n, color) {
+    if (reduced) return;
+    for (let i = 0; i < (n || 40); i++) {
+      parts.push({ kind: 'rain', x: Math.random() * innerWidth, y: -Math.random() * innerHeight,
+        vx: -0.5, vy: 5 + Math.random() * 6, s: 2, c: color || '#6aa8ff', life: 120 });
+    }
+  }
+  function tacos(n) {
+    if (reduced) return;
+    for (let i = 0; i < (n || 24); i++) {
+      parts.push({ kind: 'taco', x: Math.random() * innerWidth, y: -20 - Math.random() * 300,
+        vx: (Math.random() - .5) * .7, vy: 1.6 + Math.random() * 2, s: 5,
+        c: ['#ffd23e', '#e8a13c', '#9bd15a'][Math.floor(Math.random() * 3)], life: 220 });
+    }
+  }
+  function confetti(n) {
+    if (reduced) return;
+    for (let i = 0; i < (n || 40); i++) {
+      parts.push({ kind: 'taco', x: Math.random() * innerWidth, y: -20 - Math.random() * 200,
+        vx: (Math.random() - .5) * 1.6, vy: 2 + Math.random() * 2.4, s: 4,
+        c: ['#a6e22e', '#ff5ea8', '#5cc8ff', '#ffd23e'][Math.floor(Math.random() * 4)], life: 200 });
+    }
+  }
+  function loop() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    parts.forEach((p) => {
+      p.x += p.vx; p.y += p.vy; p.life--;
+      if (p.kind === 'heart') drawHeart(p.x, p.y, p.s, p.c);
+      if (p.kind === 'rain') { ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s * 4); }
+      if (p.kind === 'taco') { ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s * 2, p.s); }
+    });
+    parts = parts.filter((p) => p.life > 0 && p.y < innerHeight + 40);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  /* ---------- уведомления ---------- */
+  function toast(text) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2300);
+  }
+  function haptic(style) { try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred(style || 'light'); } catch (e) {} }
+
+  /* ---------- HUD ---------- */
+  function refreshHud() {
+    if ($('clickCount')) $('clickCount').textContent = state.clicks;
+    if ($('flyCount')) $('flyCount').textContent = state.flies;
+    const b = $('balanceFlies');
+    if (b) b.textContent = state.flies;
+    const btn = $('petEvolve');
+    if (btn) {
+      const next = PETS[state.pet + 1];
+      btn.disabled = !next || state.flies < next.cost;
+      btn.textContent = next ? 'ЭВОЛЮЦИЯ · ' + next.cost + ' МУХ' : 'МАКС. УРОВЕНЬ';
+    }
+  }
+
+  /* ---------- достижения ---------- */
+  const ACH = [
+    { id: 'first', icon: '🐸', title: 'ПЕРВЫЙ КВАК', desc: 'Нажать на лягушку' },
+    { id: 'ten', icon: '✋', title: 'ДРУГ ЖАБЫ', desc: '10 нажатий' },
+    { id: 'minecraft', icon: '⛏', title: 'БЛОКЧЕЙН', desc: '18 нажатий' },
+    { id: 'clicker', icon: '🪰', title: 'ФЕРМА МУХ', desc: 'Открыть скины' },
+    { id: 'hundred', icon: '💯', title: 'СТО КВАКОВ', desc: '100 нажатий' },
+    { id: 'boss', icon: '👑', title: 'УСПОКОИТЕЛЬ', desc: 'Победить босса' },
+    { id: 'blackhole', icon: '🌌', title: 'ГОРИЗОНТ', desc: 'Открыть чёрную дыру' },
+    { id: 'storm', icon: '⛈', title: 'ГРОЗОВОЙ', desc: 'Konami-код' },
+    { id: 'waffle', icon: '🧇', title: 'ВАФЕЛЬНЫЙ', desc: 'Секретное слово' },
+    { id: 'rsvp', icon: '💌', title: 'ОТВЕТИЛ', desc: 'Ответить на приглашение' },
+    { id: 'turbo', icon: '⚡', title: 'ТУРБО-КВАК', desc: '6 быстрых кликов' },
+    { id: 'pet', icon: '🥚', title: 'ПИТОМЕЦ', desc: 'Эволюция питомца' }
+  ];
+  let feedItems = [];
+  function renderAch() {
+    const grid = $('achGrid');
+    if (!grid) return;
+    grid.innerHTML = ACH.map((a) => '<div class="ach-card ' + (state.unlocked.has(a.id) ? 'on' : '') + '">' +
+      '<div class="ach-icon">' + a.icon + '</div>' +
+      '<div class="ach-title">' + a.title + '</div>' +
+      '<div class="ach-desc">' + (state.unlocked.has(a.id) ? 'ПОЛУЧЕНО' : a.desc) + '</div></div>').join('');
+  }
+  function renderFeed() {
+    const feed = $('achFeed');
+    if (!feed) return;
+    if (!feedItems.length) { feed.innerHTML = '<span>Пока пусто</span>'; return; }
+    feed.innerHTML = feedItems.slice(0, 10).map((a) =>
+      '<div><b>' + esc(a.name) + '</b> — ' + esc(a.title) + ' <span style="opacity:.6">' + fmt(a.at) + '</span></div>').join('');
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function fmt(iso) {
+    try { return new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return ''; }
+  }
+  function unlock(id) {
+    if (state.unlocked.has(id)) return;
+    const a = ACH.find((x) => x.id === id);
+    if (!a) return;
+    state.unlocked.add(id);
+    save(); renderAch(); sfx('win'); toast('ДОСТИЖЕНИЕ: ' + a.title);
+    if (API) {
+      fetch(API + '/api/achievements', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: clientId, name: state.name, id: id, title: a.title })
+      }).then(loadFeed).catch(() => {});
+    }
+  }
+  function loadFeed() {
+    if (!API) return;
+    fetch(API + '/api/achievements').then((r) => r.json()).then((d) => {
+      feedItems = (d.items || []);
+      renderFeed();
+    }).catch(() => {});
+  }
+
+  /* ---------- гости / RSVP ---------- */
+  let guests = { going: [], not_going: [], going_details: [], not_going_details: [], me: null };
+  let localGuests = store.get('lev_local_guests', []);
+  function paintGuests() {
+    const g = $('goingList'), n = $('notList');
+    if (!g || !n) return;
+    const build = (el, names, details, empty) => {
+      el.innerHTML = '';
+      if (!names.length) {
+        const li = document.createElement('li');
+        li.className = 'empty'; li.textContent = empty; el.appendChild(li);
+        return;
+      }
+      names.forEach((name, i) => {
+        const li = document.createElement('li');
+        li.appendChild(document.createTextNode(name));
+        const d = details[i];
+        if (d && d.at) {
+          const meta = document.createElement('span');
+          meta.className = 'guest-meta';
+          meta.textContent = fmt(d.at);
+          li.appendChild(meta);
+        }
+        el.appendChild(li);
+      });
+    };
+    build(g, guests.going, guests.going_details, 'Пока никого');
+    build(n, guests.not_going, guests.not_going_details, 'Таких нет');
+    if ($('goingCount')) $('goingCount').textContent = guests.going.length;
+    if ($('notCount')) $('notCount').textContent = guests.not_going.length;
+  }
+  async function loadGuests() {
+    if (!API) { paintGuests(); return; }
+    try {
+      const r = await fetch(API + '/api/rsvp?client_id=' + encodeURIComponent(clientId));
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      guests = Object.assign(guests, d);
+      if (d.me && !$('guestName').value) $('guestName').value = d.me.name;
+      paintGuests();
+    } catch (e) { paintGuests(); }
+  }
+  function setStatus(msg, err) {
+    const el = $('rsvpStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('err', !!err);
+  }
+  const form = $('rsvpForm');
+  if (form) {
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const going = ev.submitter ? ev.submitter.dataset.going === '1' : true;
+      const name = ($('guestName').value || '').trim();
+      if (!name) { setStatus('Напиши имя, чтобы Лев знал, кто ответил.', true); $('guestName').focus(); return; }
+      state.name = name; save();
+      if (/вафл/i.test(name)) { unlock('waffle'); tacos(30); }
+      const btns = form.querySelectorAll('button[data-going]');
+      btns.forEach((b) => (b.disabled = true));
+      setStatus('СОХРАНЯЮ...');
+      try {
+        if (!API) throw new Error('no api');
+        const res = await fetch(API + '/api/rsvp', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: name, going: going, client_id: clientId })
+        });
+        if (!res.ok) throw new Error(res.status);
+        const d = await res.json();
+        guests = Object.assign(guests, d);
+        paintGuests();
+        setStatus(going ? 'УРА! ЖДЁМ ТЕБЯ 13.12 В 09:45.' : 'ЖАЛЬ! ЕСЛИ ПЛАНЫ ИЗМЕНЯТСЯ — ПРОСТО НАЖМИ «ПРИДУ».');
+      } catch (e) {
+        localGuests = localGuests.filter((x) => x.name !== name);
+        localGuests.push({ name: name, going: going, at: new Date().toISOString() });
+        store.set('lev_local_guests', localGuests);
+        guests.going = localGuests.filter((x) => x.going).map((x) => x.name);
+        guests.not_going = localGuests.filter((x) => !x.going).map((x) => x.name);
+        guests.going_details = localGuests.filter((x) => x.going);
+        guests.not_going_details = localGuests.filter((x) => !x.going);
+        paintGuests();
+        setStatus('СОХРАНЕНО НА ЭТОМ УСТРОЙСТВЕ. СВЯЗЬ С СЕРВЕРОМ ПРОПАЛА.', true);
+      } finally {
+        btns.forEach((b) => (b.disabled = false));
+      }
+      if (going) { hearts(24); sfx('yes'); } else { rain(36); sfx('no'); }
+      unlock('rsvp');
+      haptic('medium');
+    });
+  }
+
+  /* ---------- питомец ---------- */
+  const PETS = [
+    { icon: '🟢', name: 'СЛИЗЕНЬ', cost: 0 },
+    { icon: '🐸', name: 'ЛЯГУШОНОК', cost: 40 },
+    { icon: '🐲', name: 'БОЛОТНЫЙ ДРАКОН', cost: 120 },
+    { icon: '👾', name: 'КОСМИЧЕСКИЙ ЗВЕРЬ', cost: 240 }
+  ];
+  function renderPet() {
+    const p = PETS[state.pet] || PETS[0];
+    if ($('petIcon')) $('petIcon').textContent = p.icon;
+    if ($('petName')) $('petName').textContent = p.name;
+    const next = PETS[state.pet + 1];
+    if ($('petDesc')) $('petDesc').textContent = next ? 'Следующая форма: ' + next.name : 'Максимальная форма. Он доволен.';
+    refreshHud();
+  }
+  const petBtn = $('petEvolve');
+  if (petBtn) petBtn.addEventListener('click', () => {
+    const next = PETS[state.pet + 1];
+    if (!next) return;
+    if (state.flies < next.cost) { toast('НЕ ХВАТАЕТ МУХ'); sfx('no'); return; }
+    state.flies -= next.cost;
+    state.pet++;
+    save(); renderPet(); sfx('win'); confetti(28);
+    toast('ЭВОЛЮЦИЯ: ' + next.name);
+    unlock('pet');
+  });
+
+  /* ---------- клики ---------- */
+  let heat = 0, bossLock = false;
+  const PHRASES = ['КВА!', 'ЖДУ!', '13.12!', 'КВА-КВА', 'ОБУВЬ!', 'МУХУ!'];
+  let phraseIdx = 0;
+
+  function updateHeat() {
+    if ($('heatFill')) $('heatFill').style.width = (heat / 10 * 100) + '%';
+    if ($('heatLabel')) $('heatLabel').textContent = bossLock ? 'БОСС ЗДЕСЬ · УСПОКОЙ ЕГО' : 'ЖМИ НА ЛЯГУШКУ · ' + heat + '/10 ДО БОССА';
+  }
+
+  function petBonusClicks() { return state.pet > 0 ? state.pet : 0; }
+
+  function onFrogClick() {
+    state.clicks++;
+    state.flies += 1 + petBonusClicks();
+    save(); refreshHud();
+
+    const b = $('bubble');
+    if (b) {
+      b.textContent = PHRASES[phraseIdx++ % PHRASES.length];
+      b.classList.remove('pop');
+      void b.offsetWidth;
+      b.classList.add('pop');
+    }
+    drawFrog(false, true);
+    clearTimeout(blinkT);
+    blinkT = setTimeout(() => drawFrog(false, false), 240);
+    sfx('click');
+    haptic('light');
+
+    if (state.clicks === 1) unlock('first');
+    if (state.clicks === 10) unlock('ten');
+    if (state.clicks === 18) { document.body.classList.add('minecraft'); unlock('minecraft'); toast('ФОН ИЗМЕНЁН: MINECRAFT'); sfx('magic'); }
+    if (state.clicks >= 100 && !state.unlocked.has('hundred')) unlock('hundred');
+    if (state.clicks >= 100 && !state.unlocked.has('blackhole')) {
+
+      document.body.classList.add('blackhole');
+      setTimeout(() => document.body.classList.remove('blackhole'), 6000);
+      unlock('blackhole');
+    }
+
+    if (!bossLock) {
+      heat = Math.min(10, heat + 1);
+      updateHeat();
+      if (heat >= 10) { bossLock = true; updateHeat(); setTimeout(startBoss, 320); }
+    }
+
+    // турбо: 6 быстрых кликов
+    const now = Date.now();
+    taps = taps.filter((t) => now - t < 2600);
+    taps.push(now);
+    if (taps.length >= 6 && !turbo) startTurbo();
+  }
+
+  let taps = [], turbo = false;
+  function startTurbo() {
+    turbo = true;
+    sfx('magic'); haptic('heavy');
+    toast('ТУРБО-КВАК! 10 СЕКУНД');
+    unlock('turbo');
+    const b = $('frog');
+    if (b) b.style.filter = 'drop-shadow(0 0 12px #ffd23e)';
+    setTimeout(() => {
+      turbo = false;
+      if (b) b.style.filter = '';
+    }, 10000);
+  }
+
+  const frogBtn = $('frog');
+  if (frogBtn) {
+    frogBtn.addEventListener('click', () => {
+      onFrogClick();
+      if (turbo) { state.flies += 2; save(); refreshHud(); }
+    });
+    let pressTimer = null;
+    frogBtn.addEventListener('pointerdown', () => {
+      pressTimer = setTimeout(() => { storm(); unlock('storm'); toast('ГРОЗА!'); }, 850);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => frogBtn.addEventListener(ev, () => clearTimeout(pressTimer)));
+  }
+
+  function storm() {
+    rain(70);
+    document.body.classList.add('storm');
+    setTimeout(() => document.body.classList.remove('storm'), 4000);
+  }
+
+  /* ---------- скины (только шапки) ---------- */
+  const skinsModal = document.createElement('div');
+  skinsModal.className = 'modal';
+  skinsModal.id = 'skinsModal';
+  skinsModal.hidden = true;
+  skinsModal.innerHTML =
+    '<div class="modal-card">' +
+      '<div class="modal-head"><div class="modal-title">СКИНЫ</div>' +
+        '<button class="modal-close" data-close="1" type="button">X</button></div>' +
+      '<div class="balance">МУХИ: <b id="balanceFlies">0</b></div>' +
+      '<div class="section-label">ШАПКИ ДЛЯ ЛЯГУШКИ</div>' +
+      '<div class="skin-grid" id="skinGrid"></div>' +
+      '<p class="modal-note">Мухи капают за клики по лягушке, победу над боссом и питомца.</p>' +
+    '</div>';
+  document.body.appendChild(skinsModal);
+
+  function renderSkins() {
+    const grid = $('skinGrid');
+    if (!grid) return;
+    grid.innerHTML = HATS.map((h) => {
+      const owned = h.cost === 0 || state.shop.includes(h.id);
+      const active = state.hat === h.id;
+      return '<button class="skin-card ' + (owned ? 'owned' : 'locked') + (active ? ' active' : '') + '" data-hat="' + h.id + '" type="button">' +
+        hatPreview(h.id) +
+        '<b>' + h.name + '</b>' +
+        '<small>' + (active ? 'НАДЕТО' : owned ? 'НАДЕТЬ' : h.cost + ' МУХ') + '</small></button>';
+    }).join('');
+    if ($('balanceFlies')) $('balanceFlies').textContent = state.flies;
+  }
+  function openSkins() {
+    skinsModal.hidden = false;
+    renderSkins();
+    unlock('clicker');
+    sfx('magic');
+  }
+  const skinsOpen = $('skinsOpen');
+  if (skinsOpen) skinsOpen.addEventListener('click', openSkins);
+
+  skinsModal.addEventListener('click', (e) => {
+    if (e.target.dataset.close || e.target === skinsModal) { skinsModal.hidden = true; return; }
+    const card = e.target.closest('[data-hat]');
+    if (!card) return;
+    const id = card.dataset.hat;
+    const hat = HATS.find((h) => h.id === id);
+    if (!hat) return;
+    if (state.shop.includes(id)) {
+      state.hat = state.hat === id ? '' : id;
+      save(); drawFrog(false, false); renderSkins(); sfx('click'); return;
+    }
+    if (hat.cost > 0) {
+      if (state.flies < hat.cost) { toast('НЕ ХВАТАЕТ МУХ'); sfx('no'); return; }
+      state.flies -= hat.cost;
+      state.shop.push(id);
+    }
+    state.hat = id;
+    save(); drawFrog(false, false); renderSkins(); refreshHud();
+    sfx('win'); toast('КУПЛЕНО: ' + hat.name);
+  });
+
+  /* ---------- босс ---------- */
+  const bossModal = document.createElement('div');
+  bossModal.className = 'modal';
+  bossModal.id = 'bossModal';
+  bossModal.hidden = true;
+  bossModal.innerHTML =
+    '<div class="modal-card">' +
+      '<div class="modal-head"><div class="modal-title">ЛЯГУШКА-БОСС</div>' +
+        '<button class="modal-close" data-close="1" type="button">X</button></div>' +
+      '<svg class="boss-face" id="bossSvg" viewBox="0 0 16 13"></svg>' +
+      '<div class="boss-bar"><div class="boss-fill" id="bossFill"></div></div>' +
+      '<div class="boss-hp" id="bossHp"></div>' +
+      '<p class="boss-text" id="bossText">БОСС В ЯРОСТИ. КЛИКАЙ, ЧТОБЫ УСПОКОИТЬ.</p>' +
+      '<button class="boss-tap" id="calmBtn" type="button">УСПОКОИТЬ</button>' +
+      '<p class="modal-note">Ярость растёт сама. Каждый 7-й клик босс уворачивается, а за простой злится сильнее. Награда: 50 мух.</p>' +
+    '</div>';
+  document.body.appendChild(bossModal);
+  if ($('bossSvg')) $('bossSvg').innerHTML = art(BOSS_ART, PAL, 0, 0);
+
+  const BOSS_START = 62;
+  const BOSS_RISE = 4.0;     // за тик
+  const BOSS_TICK = 500;     // мс
+  let bossAnger = BOSS_START, bossOn = false, bossTimer = null, bossTaps = 0, lastTap = 0, bossStartAt = 0;
+
+  function drawBoss() {
+    if ($('bossFill')) $('bossFill').style.width = bossAnger + '%';
+    const pips = $('bossHp');
+    if (pips) {
+      const on = Math.ceil(bossAnger / 10);
+      pips.innerHTML = Array.from({ length: 10 }, (_, i) => '<i class="' + (i < on ? 'on' : '') + '"></i>').join('');
+    }
+    const txt = $('bossText');
+    if (txt) {
+      txt.textContent = Date.now() - bossStartAt > 20000 ? 'БОСС В ЯРОСТИ! ЖМИ БЫСТРЕЕ!' :
+        bossAnger > 85 ? 'БОСС В ЯРОСТИ! ЖМИ БЫСТРЕЕ!' :
+        bossAnger > 60 ? 'БОСС ОЧЕНЬ ЗОЛ.' :
+        bossAnger > 30 ? 'БОСС ВОРЧИТ...' : 'БОСС ПОЧТИ СПОКОЕН';
+    }
+  }
+  function startBoss() {
+    if (bossOn) return;
+    bossOn = true;
+    bossAnger = BOSS_START;
+    bossTaps = 0;
+    lastTap = Date.now();
+    bossStartAt = Date.now();
+    bossModal.hidden = false;
+    drawBoss();
+    sfx('boss');
+    haptic('heavy');
+    bossTimer = setInterval(() => {
+      if (!bossOn) return;
+      const enraged = Date.now() - bossStartAt > 20000;
+      bossAnger = Math.min(100, bossAnger + BOSS_RISE * (enraged ? 2.5 : 1));
+      if (lastTap && Date.now() - lastTap > 2200) bossAnger = Math.min(100, bossAnger + 5);
+      drawBoss();
+      if (bossAnger >= 100) endBoss(false);
+    }, BOSS_TICK);
+  }
+  function endBoss(win) {
+    if (!bossOn) return;
+    bossOn = false;
+    clearInterval(bossTimer);
+    bossModal.hidden = true;
+    bossLock = false;
+    heat = 0;
+    updateHeat();
+    if (win) {
+      state.flies += 50;
+      save(); refreshHud();
+      unlock('boss');
+      sfx('win'); hearts(30); confetti(40);
+      toast('БОСС УСПОКОЕН! +50 МУХ');
+    } else {
+      sfx('no');
+      document.body.classList.add('lava');
+      setTimeout(() => document.body.classList.remove('lava'), 7000);
+      toast('БОСС РАЗЛИЛ ЛАВУ И УШЁЛ. ПОПРОБУЙ СНОВА');
+    }
+  }
+  const calmBtn = $('calmBtn');
+  if (calmBtn) calmBtn.addEventListener('click', () => {
+    if (!bossOn) return;
+    bossTaps++;
+    lastTap = Date.now();
+    if (bossTaps % 7 === 0) {
+      bossAnger = Math.min(100, bossAnger + 7);
+      sfx('dodge');
+      haptic('heavy');
+      toast('БОСС УВЕРНУЛСЯ!');
+    } else {
+      bossAnger = Math.max(0, bossAnger - (3.0 + Math.random() * 0.9));
+      sfx('click');
+    }
+    drawBoss();
+    if (bossAnger <= 0) endBoss(true);
+  });
+  bossModal.addEventListener('click', (e) => {
+    if (e.target.dataset.close || e.target === bossModal) endBoss(false);
+  });
+
+  /* ---------- секреты ---------- */
+  const konami = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+  let seq = [], typed = '';
+  addEventListener('keydown', (e) => {
+    seq.push(e.key);
+    seq = seq.slice(-10);
+    if (seq.join(',') === konami.join(',')) {
+      storm(); unlock('storm'); toast('ГРОЗА!'); seq = [];
+    }
+    typed = (typed + e.key).slice(-8).toUpperCase();
+    if (typed.endsWith('WAFFLE')) { tacos(30); unlock('waffle'); toast('ВАФЕЛЬНЫЕ ТАКОСЫ!'); typed = ''; }
+  });
+
+  const hudEl = document.querySelector('.hud');
+  let hudTaps = 0, hudTimer = null;
+  if (hudEl) hudEl.addEventListener('click', (e) => {
+    if (e.target.closest('#bgm')) return;
+    hudTaps++;
+    clearTimeout(hudTimer);
+    hudTimer = setTimeout(() => (hudTaps = 0), 1200);
+    if (hudTaps >= 5) { hudTaps = 0; tacos(30); unlock('waffle'); toast('ВАФЕЛЬНЫЕ ТАКОСЫ!'); }
+  });
+
+  /* ---------- старт ---------- */
+  drawFrog(false, false);
+  renderAch();
+  renderFeed();
+  renderPet();
+  renderSkins();
+  paintGuests();
+  loadGuests();
+  loadFeed();
+  setInterval(loadFeed, 30000);
+
+  toast('КВА! ЖМИ НА ЛЯГУШКУ');
+})();
