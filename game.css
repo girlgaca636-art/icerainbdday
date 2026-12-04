@@ -231,7 +231,7 @@ main{
 .ach-feed{display:flex;flex-direction:column;gap:5px;margin-top:14px;font-size:14px;color:var(--muted)}
 .ach-feed b{color:var(--lime);font-weight:400}
 
-.foot{text-align:center;font-family:var(--font);font-size:8px;color:#5f7352;letter-spacing:1px;padding:6px 0}
+.foot{text-align:center;font-family:var(--font);font-size:8px;color:#7f9573;letter-spacing:1px;padding:6px 0}
 
 /* ---------- fab ---------- */
 .fab{
@@ -343,3 +343,8 @@ body.minecraft .title{color:#f6f1d5}
 body.minecraft .guest-col,body.minecraft .ach-card{background:#b3b3b3;border-color:#373737}
 body.minecraft .pet-box{background:#b3b3b3;border-color:#373737}
 body.minecraft .field input{background:#fff}
+body.minecraft .ach-title,body.minecraft .pet-name,body.minecraft .guest-col h3{color:#1b4b12}
+body.minecraft .ach-desc,body.minecraft .pet-desc,body.minecraft .guest-list li{color:#2b2b2b}
+body.minecraft .guest-list li.empty{color:#555}
+body.minecraft .status{color:#1b4b12}
+body.minecraft .h2::before{background:#3f7b23}
